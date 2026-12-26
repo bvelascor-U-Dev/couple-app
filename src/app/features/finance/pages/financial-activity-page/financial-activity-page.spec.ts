@@ -83,6 +83,7 @@ describe('FinancialActivityPage', () => {
       updatedAt: '2026-11-04T12:00:00.000Z',
       categoryName: 'Alimentación',
       subcategoryName: 'Mercado',
+      recurrenceOccurrenceId: null,
     },
   ];
 
@@ -157,6 +158,19 @@ describe('FinancialActivityPage', () => {
     expect(content).toContain('Ana María');
     expect(content).toContain('Gasto');
     expect(content).toContain('Compartido');
+    expect(content).not.toContain('Periódico');
+  });
+
+  it('should label an occurrence from a recurring rule', async () => {
+    const recurringItem: FinancialActivityItem = {
+      ...activityItems[0],
+      recurrenceOccurrenceId: 'occurrence-1',
+    };
+    getFinancialActivity.mockResolvedValue({ items: [recurringItem], totalCount: 1 });
+
+    await initializeComponent();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Periódico');
   });
 
   it('should reload only the authenticated user activity when selecting the personal view', async () => {

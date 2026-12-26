@@ -100,7 +100,11 @@
 
           <div class="form-control">
             <label class="label" for="effectiveDate">
-              <span class="label-text font-semibold">Fecha del movimiento</span>
+              @if (!isEditing() && transactionForm.controls.isRecurring.value) {
+                <span class="label-text font-semibold">Fecha de inicio</span>
+              } @else {
+                <span class="label-text font-semibold">Fecha del movimiento</span>
+              }
             </label>
 
             <input
@@ -118,6 +122,128 @@
             }
           </div>
         </div>
+
+                @if (!isEditing()) {
+          <section class="overflow-hidden rounded-xl border border-[#7C3B70]/20 bg-white" aria-label="Repetición del movimiento">
+            <label class="flex cursor-pointer items-center justify-between gap-4 bg-[#7C3B70]/5 px-4 py-3">
+              <span class="flex items-center gap-2 text-sm font-semibold text-[#1E293B]">
+                <svg class="h-4 w-4 text-[#7C3B70]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.5 9A7 7 0 0 1 18 7l2 5" />
+                  <path d="M4 12l2 5a7 7 0 0 0 12.5-2" />
+                </svg>
+                Repetir movimiento
+              </span>
+              <input
+                type="checkbox"
+                class="toggle toggle-sm border-[#7C3B70] checked:bg-[#7C3B70]"
+                formControlName="isRecurring"
+              />
+            </label>
+
+            @if (transactionForm.controls.isRecurring.value) {
+              <div class="space-y-4 border-t border-[#7C3B70]/15 p-4">
+                <fieldset>
+                  <legend class="mb-2 text-sm font-semibold text-[#1E293B]">Frecuencia</legend>
+                  <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
+                    <label class="flex min-h-8 cursor-pointer items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-2 py-1.5 text-center text-sm text-[#1E293B] transition-colors focus-within:ring-2 focus-within:ring-[#7C3B70]/30 has-checked:border-[#7C3B70] has-checked:bg-[#7C3B70] has-checked:text-white">
+                      <input class="sr-only" type="radio" formControlName="frequencyUnit" value="daily" />
+                      Diaria
+                    </label>
+                    <label class="flex min-h-8 cursor-pointer items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-2 py-1.5 text-center text-sm text-[#1E293B] transition-colors focus-within:ring-2 focus-within:ring-[#7C3B70]/30 has-checked:border-[#7C3B70] has-checked:bg-[#7C3B70] has-checked:text-white">
+                      <input class="sr-only" type="radio" formControlName="frequencyUnit" value="weekly" />
+                      Semanal
+                    </label>
+                    <label class="flex min-h-8 cursor-pointer items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-2 py-1.5 text-center text-sm text-[#1E293B] transition-colors focus-within:ring-2 focus-within:ring-[#7C3B70]/30 has-checked:border-[#7C3B70] has-checked:bg-[#7C3B70] has-checked:text-white">
+                      <input class="sr-only" type="radio" formControlName="frequencyUnit" value="semi_monthly" />
+                      Quincenal
+                    </label>
+                    <label class="flex min-h-8 cursor-pointer items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-2 py-1.5 text-center text-sm text-[#1E293B] transition-colors focus-within:ring-2 focus-within:ring-[#7C3B70]/30 has-checked:border-[#7C3B70] has-checked:bg-[#7C3B70] has-checked:text-white">
+                      <input class="sr-only" type="radio" formControlName="frequencyUnit" value="monthly" />
+                      Mensual
+                    </label>
+                    <label class="flex min-h-8 cursor-pointer items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-2 py-1.5 text-center text-sm text-[#1E293B] transition-colors focus-within:ring-2 focus-within:ring-[#7C3B70]/30 has-checked:border-[#7C3B70] has-checked:bg-[#7C3B70] has-checked:text-white">
+                      <input class="sr-only" type="radio" formControlName="frequencyUnit" value="yearly" />
+                      Anual
+                    </label>
+                  </div>
+                </fieldset>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  @if (transactionForm.controls.frequencyUnit.value !== 'semi_monthly') {
+                    <div class="form-control">
+                      <label class="label" for="intervalCount">
+                        @switch (transactionForm.controls.frequencyUnit.value) {
+                          @case ('daily') { Cada cuántos días }
+                          @case ('weekly') { Cada cuántas semanas }
+                          @case ('monthly') { Cada cuántos meses }
+                          @case ('yearly') { Cada cuántos años }
+                        }
+                      </label>
+
+                      <input
+                        id="intervalCount"
+                        class="input w-full border-[#E5E7EB]"
+                        type="number"
+                        min="1"
+                        step="1"
+                        formControlName="intervalCount"
+                      />
+                      @if (
+                        transactionForm.controls.intervalCount.invalid &&
+                        transactionForm.controls.intervalCount.touched
+                      ) {
+                        <p class="mt-1 text-sm text-[#DC5A5A]">Ingresa un intervalo mayor a cero.</p>
+                      }
+                    </div>
+                  }
+
+                  <div class="form-control">
+                    <label class="label" for="recurrenceEndDate">
+                      Fecha de finalización <span class="font-normal text-[#64748B]">(opcional)</span>
+                    </label>
+                    <input
+                      id="recurrenceEndDate"
+                      class="input w-full border-[#E5E7EB]"
+                      type="date"
+                      formControlName="endDate"
+                      [attr.min]="transactionForm.controls.effectiveDate.value || null"
+                    />
+                    <p class="mt-1 text-xs text-[#64748B]">Déjala vacía para repetirlo sin fecha final.</p>
+                  </div>
+                </div>
+
+                @if (transactionForm.controls.frequencyUnit.value === 'weekly') {
+                  <fieldset>
+                    <legend class="mb-2 text-sm font-semibold">Días de la semana</legend>
+
+                    <div class="flex flex-wrap gap-2">
+                      @for (day of weekDayOptions; track day.value) {
+                        <button
+                          type="button"
+                          class="min-h-9 min-w-9 rounded-lg border border-[#E5E7EB] bg-white px-2 text-sm
+                                aria-pressed:border-[#7C3B70] aria-pressed:bg-[#7C3B70] aria-pressed:text-white"
+                          [attr.aria-label]="day.name"
+                          [attr.aria-pressed]="transactionForm.controls.weekDays.value.includes(day.value)"
+                          (click)="toggleWeekDay(day.value)"
+                        >
+                          {{ day.label }}
+                        </button>
+                      }
+                    </div>
+                  </fieldset>
+                }
+
+                @if (getRecurrenceSummary(); as summary) {
+                  <p class="rounded-lg bg-[#7C3B70]/5 px-3 py-2 text-sm text-[#7C3B70]" role="status" aria-live="polite">
+                    {{ summary }}
+                  </p>
+                }
+
+              </div>
+            }
+          </section>
+        }
 
         <div class="grid gap-5 sm:grid-cols-2">
           <div class="form-control">
@@ -186,12 +312,14 @@
           </div>
         </div>
 
-        <div class="rounded-xl border border-[#4F46E5]/20 bg-[#EEF2FF] px-4 py-3" role="note">
-          <p class="text-sm font-semibold text-[#4F46E5]">Registro rápido</p>
-          <p class="mt-1 text-sm text-[#64748B]">
-            Ya puedes guardar tu transacción !!! Con el valor y la categoría es suficiente.
-          </p>
-        </div>
+        @if (!isEditing() && !transactionForm.controls.isRecurring.value) {
+          <div class="rounded-xl border border-[#4F46E5]/20 bg-[#EEF2FF] px-4 py-3" role="note">
+            <p class="text-sm font-semibold text-[#4F46E5]">Registro rápido</p>
+            <p class="mt-1 text-sm text-[#64748B]">
+              Ya puedes guardar tu transacción !!! Con el valor y la categoría es suficiente.
+            </p>
+          </div>
+        }
 
         @if (transactionForm.controls.transactionType.value === 'expense') {
           <fieldset class="rounded-xl border border-[#E5E7EB] bg-[#F6F5F7] p-4">
@@ -281,11 +409,18 @@
           >
             @if (isSaving()) {
               <span class="loading loading-spinner loading-sm"></span>
-              <span>Registrando movimiento...</span>
+              @if (isEditing()) {
+                <span>Guardando cambios...</span>
+              } @else if (transactionForm.controls.isRecurring.value) {
+                <span>Creando recurrencia...</span>
+              } @else {
+                <span>Registrando movimiento...</span>
+              }
             } @else if (isEditing()) {
               <span>Guardar cambios</span>
-            } 
-            @else {
+            } @else if (transactionForm.controls.isRecurring.value) {
+              <span>Crear recurrencia</span>
+            } @else {
               <span>Registrar movimiento</span>
             }
           </button>

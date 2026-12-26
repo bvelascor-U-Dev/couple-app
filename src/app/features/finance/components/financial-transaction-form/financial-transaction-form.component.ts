@@ -20,6 +20,10 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FinancialTransactionInput } from '../../models/financial-transaction.input';
 import { CurrencyAmountInputComponent } from '../currency-amount-input/currency-amount-input.component';
+import {
+  RecurrenceFrequencyUnit,
+  RecurringTransactionInput,
+} from '../../models/recurring-transaction.input';
 
 @Component({
   selector: 'app-financial-transaction-form',
@@ -44,6 +48,16 @@ export class FinancialTransactionFormComponent implements OnInit {
   public readonly transactionToEdit = input<FinancialTransaction | null>(null);
   public readonly isEditing = computed(() => this.transactionToEdit() !== null);
   readonly transactionSaved = output<FinancialTransaction>();
+
+  public readonly weekDayOptions = [
+    { value: 1, label: 'L', name: 'Lunes' },
+    { value: 2, label: 'M', name: 'Martes' },
+    { value: 3, label: 'M', name: 'Miércoles' },
+    { value: 4, label: 'J', name: 'Jueves' },
+    { value: 5, label: 'V', name: 'Viernes' },
+    { value: 6, label: 'S', name: 'Sábado' },
+    { value: 7, label: 'D', name: 'Domingo' },
+  ] as const;
 
   readonly transactionForm = new FormGroup({
     transactionType: new FormControl<TransactionType>('expense', {
@@ -71,9 +85,40 @@ export class FinancialTransactionFormComponent implements OnInit {
     isSmallExpense: new FormControl<boolean>(false, {
       nonNullable: true,
     }),
+    isRecurring: new FormControl<boolean>(false, {
+      nonNullable: true,
+    }),
+    frequencyUnit: new FormControl<RecurrenceFrequencyUnit>('monthly', {
+      nonNullable: true,
+    }),
+    intervalCount: new FormControl<number>(1, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(1)],
+    }),
+    endDate: new FormControl<string | null>(null),
+    weekDays: new FormControl<number[]>([], {
+      nonNullable: true,
+    }),
   });
 
   public ngOnInit(): void {
+    this.transactionForm.controls.isRecurring.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((isRecurring) => {
+        if (!isRecurring) {
+          this.transactionForm.controls.frequencyUnit.setValue('monthly');
+          this.transactionForm.controls.intervalCount.setValue(1);
+          this.transactionForm.controls.weekDays.setValue([]);
+          this.transactionForm.controls.endDate.setValue(null);
+        }
+      });
+
+    this.transactionForm.controls.frequencyUnit.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.transactionForm.controls.intervalCount.setValue(1);
+      });
+
     this.transactionForm.controls.transactionType.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((transactionType) => {
@@ -124,15 +169,16 @@ export class FinancialTransactionFormComponent implements OnInit {
   }
 
   public async onSave(): Promise<void> {
-    if (this.transactionForm.invalid) {
-      this.transactionForm.markAllAsTouched();
-      return;
-    }
     if (this.isSaving()) {
       return;
     }
 
     this.saveErrorMessage.set(null);
+
+    if (this.transactionForm.invalid) {
+      this.transactionForm.markAllAsTouched();
+      return;
+    }
     this.successMessage.set(null);
 
     const {
@@ -144,51 +190,110 @@ export class FinancialTransactionFormComponent implements OnInit {
       concept,
       expenseScope,
       isSmallExpense,
+      isRecurring,
+      frequencyUnit,
+      intervalCount,
+      endDate,
+      weekDays,
     } = this.transactionForm.getRawValue();
 
     if (amount === null) {
       return;
     }
 
-    this.isSaving.set(true);
+    const transactionToEdit = this.transactionToEdit();
+    const createRecurrence = !transactionToEdit && isRecurring;
 
-    const input: FinancialTransactionInput = {
-      transactionType: transactionType,
-      categoryId: categoryId,
-      subcategoryId: subcategoryId,
-      amount: amount,
-      effectiveDate: effectiveDate,
+    if (createRecurrence) {
+      const maxIntervalByFrequency: Record<RecurrenceFrequencyUnit, number> = {
+        daily: 365,
+        weekly: 52,
+        semi_monthly: 1,
+        monthly: 120,
+        yearly: 10,
+      };
+
+      if (
+        !Number.isInteger(intervalCount) ||
+        intervalCount < 1 ||
+        intervalCount > maxIntervalByFrequency[frequencyUnit]
+      ) {
+        this.saveErrorMessage.set('Ingresa un intervalo válido para la frecuencia elegida.');
+        this.transactionForm.controls.intervalCount.markAsTouched();
+        return;
+      }
+
+      if (frequencyUnit === 'weekly' && weekDays.length === 0) {
+        this.saveErrorMessage.set('Selecciona al menos un día de la semana.');
+        this.transactionForm.controls.weekDays.markAsTouched();
+        return;
+      }
+
+      if (endDate && endDate < effectiveDate) {
+        this.saveErrorMessage.set('La fecha de finalización no puede ser anterior a la fecha de inicio.');
+        this.transactionForm.controls.endDate.markAsTouched();
+        return;
+      }
+    }
+
+    const sharedInput: Omit<FinancialTransactionInput, 'effectiveDate'> = {
+      transactionType,
+      categoryId,
+      subcategoryId,
+      amount,
       concept: concept.trim() || null,
       expenseScope: transactionType === 'expense' ? expenseScope : null,
       isSmallExpense: transactionType === 'expense' ? isSmallExpense : false,
     };
 
-    const transactionToEdit = this.transactionToEdit();
+    const input: FinancialTransactionInput = {
+      ...sharedInput,
+      effectiveDate,
+    };
+
+    this.isSaving.set(true);
 
     try {
-      let savedTransaction: FinancialTransaction;
-
       if (transactionToEdit) {
-        savedTransaction = await this.financialService.updateTransaction(
+        const savedTransaction = await this.financialService.updateTransaction(
           transactionToEdit.id,
           input,
         );
-      } else {
-        savedTransaction = await this.financialService.createTransaction(input);
+        this.transactionSaved.emit(savedTransaction);
+      } else if (createRecurrence) {
+        const recurringInput: RecurringTransactionInput = {
+          ...sharedInput,
+          frequencyUnit,
+          intervalCount: frequencyUnit === 'semi_monthly' ? 1 : intervalCount,
+          startDate: effectiveDate,
+          endDate: endDate || null,
+          weekDays: frequencyUnit === 'weekly' ? weekDays : null,
+          dayOfMonth:
+            frequencyUnit === 'monthly' ? Number(effectiveDate.slice(8, 10)) : null,
+        };
 
+        await this.financialService.createRecurringTransaction(recurringInput);
+        this.showSuccessMessage('La recurrencia se creó correctamente.');
+        this.resetFieldsForNextTransaction();
+      } else {
+        const savedTransaction = await this.financialService.createTransaction(input);
         this.showSuccessMessage('El movimiento se registró correctamente.');
         this.resetFieldsForNextTransaction();
+        this.transactionSaved.emit(savedTransaction);
       }
-
-      this.transactionSaved.emit(savedTransaction);
     } catch {
-      this.saveErrorMessage.set('No fue posible guardar el movimiento. Inténtalo nuevamente.');
+      this.saveErrorMessage.set(
+        createRecurrence
+          ? 'No fue posible crear la recurrencia. Inténtalo nuevamente.'
+          : 'No fue posible guardar el movimiento. Inténtalo nuevamente.',
+      );
     } finally {
       this.isSaving.set(false);
     }
   }
 
   private resetFieldsForNextTransaction(): void {
+    this.transactionForm.controls.isRecurring.reset();
     this.transactionForm.controls.categoryId.reset();
     this.transactionForm.controls.amount.reset();
     this.transactionForm.controls.concept.reset();
@@ -260,5 +365,110 @@ export class FinancialTransactionFormComponent implements OnInit {
       this.loadCategories(transaction.transactionType),
       this.loadSubcategories(transaction.categoryId),
     ]);
+  }
+
+  public toggleWeekDay(day: number): void {
+    const control = this.transactionForm.controls.weekDays;
+    const selectedDays = control.value;
+
+    const updatedDays = selectedDays.includes(day)
+      ? selectedDays.filter((selectedDay) => selectedDay !== day)
+      : [...selectedDays, day].sort((a, b) => a - b);
+
+    control.setValue(updatedDays);
+  }
+
+  public getRecurrenceSummary(): string | null {
+    const { effectiveDate, endDate, frequencyUnit, intervalCount, weekDays } =
+      this.transactionForm.getRawValue();
+
+    if (!effectiveDate || !Number.isInteger(intervalCount) || intervalCount < 1) {
+      return null;
+    }
+
+    const startDate = new Date(`${effectiveDate}T00:00:00Z`);
+    if (Number.isNaN(startDate.getTime())) {
+      return null;
+    }
+
+    const dayOfMonth = startDate.getUTCDate();
+    const dateFormatter = new Intl.DateTimeFormat('es-CO', {
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    });
+
+    let description: string;
+
+    switch (frequencyUnit) {
+      case 'daily':
+        description = intervalCount === 1
+          ? 'Se repetirá todos los días.'
+          : intervalCount === 2
+            ? 'Se repetirá día de por medio.'
+            : `Se repetirá cada ${intervalCount} días.`;
+        break;
+
+      case 'weekly': {
+        const dayNames = this.weekDayOptions
+          .filter((day) => weekDays.includes(day.value))
+          .map((day) => day.name.toLowerCase());
+
+        if (dayNames.length === 0) {
+          return null;
+        }
+
+        const lastDay = dayNames[dayNames.length - 1];
+        const daysText = dayNames.length === 1
+          ? lastDay
+          : `${dayNames.slice(0, -1).join(', ')} y ${lastDay}`;
+
+        const weekText = intervalCount === 1
+          ? 'todas las semanas'
+          : intervalCount === 2
+            ? 'semana de por medio'
+            : `cada ${intervalCount} semanas (${intervalCount - 1} semanas de pausa)`;
+
+        description = `Se repetirá ${weekText}, los ${daysText}.`;
+        break;
+      }
+
+      case 'semi_monthly':
+        description = 'Se repetirá el día 15 y el último día de cada mes.';
+        break;
+
+      case 'monthly':
+        description = intervalCount === 1
+          ? `Se repetirá todos los meses, el día ${dayOfMonth}.`
+          : `Se repetirá cada ${intervalCount} meses, el día ${dayOfMonth}.`;
+        if (dayOfMonth > 28) {
+          description += ' En meses más cortos se usará su último día.';
+        }
+        break;
+
+      case 'yearly':
+        description = intervalCount === 1
+          ? `Se repetirá todos los años, el ${dateFormatter.format(startDate)}.`
+          : `Se repetirá cada ${intervalCount} años, el ${dateFormatter.format(startDate)}.`;
+        break;
+    }
+
+    if (!endDate) {
+      return `${description} Sin fecha de finalización.`;
+    }
+
+    const finalDate = new Date(`${endDate}T00:00:00Z`);
+    if (Number.isNaN(finalDate.getTime()) || finalDate < startDate) {
+      return null;
+    }
+
+    const fullDateFormatter = new Intl.DateTimeFormat('es-CO', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+
+    return `${description} Finaliza el ${fullDateFormatter.format(finalDate)}.`;
   }
 }

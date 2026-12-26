@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../../../core/supabase/supabase.provider';
 import { AuthService } from '../../auth/services/auth.service';
+import { RecurringTransactionInput } from '../models/recurring-transaction.input';
 import { FinancialService } from './financial.service';
 
 describe('FinancialService', () => {
@@ -182,6 +183,97 @@ describe('FinancialService', () => {
     });
   });
 
+  const recurringInput: RecurringTransactionInput = {
+    transactionType: 'expense',
+    categoryId: 'category-1',
+    subcategoryId: 'subcategory-1',
+    amount: 200000,
+    concept: 'Arriendo',
+    expenseScope: 'shared',
+    isSmallExpense: false,
+    frequencyUnit: 'monthly',
+    intervalCount: 2,
+    startDate: '2028-01-31',
+    endDate: '2028-07-31',
+    weekDays: null,
+    dayOfMonth: 31,
+  };
+
+  it('should create a recurring rule through the RPC and return its schedule ID', async () => {
+    rpc.mockResolvedValue({ data: 'schedule-1', error: null });
+
+    await expect(service.createRecurringTransaction(recurringInput)).resolves.toBe('schedule-1');
+
+    expect(requireAuthenticatedUserId).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('create_recurring_transaction', {
+      p_frequency_unit: 'monthly',
+      p_interval_count: 2,
+      p_start_date: '2028-01-31',
+      p_end_date: '2028-07-31',
+      p_week_days: null,
+      p_day_of_month: 31,
+      p_transaction_type: 'expense',
+      p_category_id: 'category-1',
+      p_subcategory_id: 'subcategory-1',
+      p_amount: 200000,
+      p_concept: 'Arriendo',
+      p_expense_scope: 'shared',
+      p_is_small_expense: false,
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('should send absent optional recurrence fields as null', async () => {
+    rpc.mockResolvedValue({ data: 'schedule-2', error: null });
+
+    await expect(service.createRecurringTransaction({
+      ...recurringInput,
+      transactionType: 'income',
+      subcategoryId: null,
+      concept: null,
+      expenseScope: null,
+      frequencyUnit: 'weekly',
+      intervalCount: 1,
+      endDate: null,
+      weekDays: [1, 5],
+      dayOfMonth: null,
+    })).resolves.toBe('schedule-2');
+
+    expect(rpc).toHaveBeenCalledWith('create_recurring_transaction',
+      expect.objectContaining({
+        p_end_date: null,
+        p_week_days: [1, 5],
+        p_day_of_month: null,
+        p_subcategory_id: null,
+        p_concept: null,
+        p_expense_scope: null,
+      }),
+    );
+  });
+
+  it('should propagate an error returned by the recurrence RPC', async () => {
+    const databaseError = new Error('Recurring rule rejected');
+    rpc.mockResolvedValue({ data: null, error: databaseError });
+
+    await expect(service.createRecurringTransaction(recurringInput)).rejects.toBe(databaseError);
+  });
+
+  it('should reject a recurrence RPC response without a schedule ID', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+
+    await expect(service.createRecurringTransaction(recurringInput)).rejects.toThrow(
+      'Recurring transaction creation did not return a record.',
+    );
+  });
+
+  it('should require authentication before calling the recurrence RPC', async () => {
+    const authError = new Error('Authentication is required');
+    requireAuthenticatedUserId.mockImplementation(() => { throw authError; });
+
+    await expect(service.createRecurringTransaction(recurringInput)).rejects.toBe(authError);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('should propagate database errors', async () => {
     const databaseError = new Error('Database request failed');
     const eqTransactionType = vi.fn().mockResolvedValue({
@@ -290,6 +382,7 @@ describe('FinancialService', () => {
       is_small_expense: false,
       created_at: '2026-11-04T12:00:00.000Z',
       updated_at: '2026-11-04T12:00:00.000Z',
+      recurrence_occurrence_id: 'occurrence-1',
       category: { name: 'Alimentación' },
       subcategory: null,
     };
@@ -345,6 +438,7 @@ describe('FinancialService', () => {
           isSmallExpense: false,
           createdAt: '2026-11-04T12:00:00.000Z',
           updatedAt: '2026-11-04T12:00:00.000Z',
+          recurrenceOccurrenceId: 'occurrence-1',
           categoryName: 'Alimentación',
           subcategoryName: null,
         },

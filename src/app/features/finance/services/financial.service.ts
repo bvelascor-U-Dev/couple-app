@@ -10,6 +10,7 @@ import { FinancialActivityQuery } from '../models/financial-activity-query.model
 import { FinancialActivityFilters } from '../models/financial-activity-filters.model';
 import { FinancialActivitySummary } from '../models/financial-activity-summary.model';
 import { FinancialActivityResult } from '../models/financial-activity-result.model';
+import { RecurringTransactionInput } from '../models/recurring-transaction.input';
 
 interface FinancialCategoryRow {
   id: string;
@@ -52,6 +53,7 @@ interface FinancialActivityRow extends FinancialTransactionRow {
   subcategory: {
     name: string;
   } | null;
+  recurrence_occurrence_id: string | null;
 };
 
 interface FinancialActivitySummaryRow {
@@ -174,7 +176,7 @@ export class FinancialService {
 
     let activityQuery = this.supabase 
       .from('financial_transactions')
-      .select('id,couple_space_id,created_by,transaction_type,category_id,subcategory_id,amount,currency_code,effective_date,concept,expense_scope,is_small_expense,created_at,updated_at,category:financial_categories(name),subcategory:financial_subcategories(name)',{ count: 'exact' })
+      .select('id,couple_space_id,created_by,transaction_type,category_id,subcategory_id,amount,currency_code,effective_date,concept,expense_scope,is_small_expense,created_at,updated_at,category:financial_categories(name),recurrence_occurrence_id,subcategory:financial_subcategories(name)',{ count: 'exact' })
       .eq('couple_space_id',query.coupleSpaceId)
       .gte('effective_date',query.startDate)
       .lte('effective_date', query.endDate)
@@ -245,6 +247,7 @@ export class FinancialService {
       ...this.mapFinancialTransaction(row),
       categoryName: row.category.name,
       subcategoryName: row.subcategory?.name ?? null,
+      recurrenceOccurrenceId: row.recurrence_occurrence_id,
     };
   };
 
@@ -332,5 +335,35 @@ export class FinancialService {
     if (!data) {
       throw new Error('Transaction deletion did not return a record.');
     }
+  }
+
+  public async createRecurringTransaction(input: RecurringTransactionInput): Promise<string>{
+    this.authService.requireAuthenticatedUserId();
+
+    const {data, error} = await this.supabase.rpc('create_recurring_transaction',{
+      p_frequency_unit: input.frequencyUnit,
+      p_interval_count: input.intervalCount,
+      p_start_date: input.startDate,
+      p_end_date: input.endDate ?? null,
+      p_week_days: input.weekDays ?? null,
+      p_day_of_month: input.dayOfMonth ?? null,
+      p_transaction_type: input.transactionType,
+      p_category_id: input.categoryId,
+      p_subcategory_id: input.subcategoryId ?? null,
+      p_amount: input.amount,
+      p_concept: input.concept ?? null,
+      p_expense_scope: input.expenseScope ?? null,
+      p_is_small_expense: input.isSmallExpense ?? false,
+    })
+
+    if(error){
+      throw error;
+    }
+
+    if (!data) {
+      throw new Error('Recurring transaction creation did not return a record.');
+    }
+
+    return data;
   }
 }
