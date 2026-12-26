@@ -314,6 +314,11 @@
                         Gasto hormiga
                       </span>
                     }
+                    @if (item.recurrenceOccurrenceId !== null) {
+                      <span class="badge badge-sm border-base-content/15 bg-base-200 text-base-content/70">
+                        Periódico
+                      </span>
+                    }
                   </div>
 
                   @if (item.subcategoryName; as subcategoryName) {
