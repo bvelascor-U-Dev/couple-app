@@ -24,6 +24,7 @@ import {
   RecurrenceFrequencyUnit,
   RecurringTransactionInput,
 } from '../../models/recurring-transaction.input';
+import { RecurrenceSchedule } from '../../models/recurrence-schedule.model';
 
 @Component({
   selector: 'app-financial-transaction-form',
@@ -46,8 +47,12 @@ export class FinancialTransactionFormComponent implements OnInit {
   public readonly saveErrorMessage = signal<string | null>(null);
   public readonly successMessage = signal<string | null>(null);
   public readonly transactionToEdit = input<FinancialTransaction | null>(null);
+  public readonly recurrenceScheduleToEdit = input<RecurrenceSchedule | null>(null);
+  public readonly recurrenceOccurrenceIdToEdit = input<string | null>(null);
   public readonly isEditing = computed(() => this.transactionToEdit() !== null);
+  public readonly isEditingRecurrence = computed(() => this.recurrenceScheduleToEdit() !== null);
   readonly transactionSaved = output<FinancialTransaction>();
+  readonly recurrenceSaved = output<void>();
 
   public readonly weekDayOptions = [
     { value: 1, label: 'L', name: 'Lunes' },
@@ -203,8 +208,9 @@ export class FinancialTransactionFormComponent implements OnInit {
 
     const transactionToEdit = this.transactionToEdit();
     const createRecurrence = !transactionToEdit && isRecurring;
+    const editRecurrence = this.isEditingRecurrence();
 
-    if (createRecurrence) {
+    if (createRecurrence || editRecurrence) {
       const maxIntervalByFrequency: Record<RecurrenceFrequencyUnit, number> = {
         daily: 365,
         weekly: 52,
@@ -254,7 +260,28 @@ export class FinancialTransactionFormComponent implements OnInit {
     this.isSaving.set(true);
 
     try {
-      if (transactionToEdit) {
+      if (editRecurrence) {
+        const occurrenceId = this.recurrenceOccurrenceIdToEdit();
+
+        if (!occurrenceId) {
+          throw new Error('A recurrence occurrence identifier is required.');
+        }
+
+        const recurringInput: RecurringTransactionInput = {
+          ...sharedInput,
+          frequencyUnit,
+          intervalCount: frequencyUnit === 'semi_monthly' ? 1 : intervalCount,
+          startDate: effectiveDate,
+          endDate: endDate || null,
+          weekDays: frequencyUnit === 'weekly' ? weekDays : null,
+          dayOfMonth:
+            frequencyUnit === 'monthly' ? Number(effectiveDate.slice(8, 10)) : null,
+        };
+
+        await this.financialService.updateRecurringTransaction(occurrenceId, recurringInput);
+        this.recurrenceSaved.emit();
+
+      } else if (transactionToEdit) {
         const savedTransaction = await this.financialService.updateTransaction(
           transactionToEdit.id,
           input,
@@ -340,6 +367,7 @@ export class FinancialTransactionFormComponent implements OnInit {
 
   private async populateFormForEditing(): Promise<void> {
     const transaction = this.transactionToEdit();
+    const schedule = this.recurrenceScheduleToEdit();
 
     if (!transaction) {
       return;
@@ -360,6 +388,21 @@ export class FinancialTransactionFormComponent implements OnInit {
         emitEvent: false,
       },
     );
+
+    if (schedule) {
+      this.transactionForm.patchValue(
+        {
+          isRecurring: true,
+          frequencyUnit: schedule.frequencyUnit,
+          intervalCount: schedule.intervalCount,
+          weekDays: schedule.weekDays ?? [],
+          endDate: schedule.endDate,
+          amount: Number(schedule.template.amount),
+        },
+        { emitEvent: false },
+      );
+      this.transactionForm.controls.isRecurring.disable({ emitEvent: false });
+    }
 
     await Promise.all([
       this.loadCategories(transaction.transactionType),

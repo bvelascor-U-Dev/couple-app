@@ -123,7 +123,7 @@
           </div>
         </div>
 
-                @if (!isEditing()) {
+        @if (!isEditing() || isEditingRecurrence()) {
           <section class="overflow-hidden rounded-xl border border-[#7C3B70]/20 bg-white" aria-label="Repetición del movimiento">
             <label class="flex cursor-pointer items-center justify-between gap-4 bg-[#7C3B70]/5 px-4 py-3">
               <span class="flex items-center gap-2 text-sm font-semibold text-[#1E293B]">
