@@ -10,6 +10,7 @@ describe('FinancialTransactionFormComponent', () => {
   const createTransaction = vi.fn();
   const createRecurringTransaction = vi.fn();
   const updateTransaction = vi.fn();
+  const updateRecurringTransaction = vi.fn();
 
   const financialServiceMock = {
     getCategories,
@@ -17,6 +18,7 @@ describe('FinancialTransactionFormComponent', () => {
     createTransaction,
     createRecurringTransaction,
     updateTransaction,
+    updateRecurringTransaction,
   };
 
   const expenseCategories: FinancialCategory[] = [
@@ -414,6 +416,39 @@ describe('FinancialTransactionFormComponent', () => {
     await firstSave;
 
     expect(component.isSaving()).toBe(false);
+  });
+
+  it('should populate and update the recurring series from the selected occurrence', async () => {
+    const transaction: FinancialTransaction = {
+      id: 'transaction-1', coupleSpaceId: 'space-1', createdBy: 'user-1',
+      transactionType: 'expense', categoryId: 'expense-category-1', subcategoryId: null,
+      amount: '900.0000', currencyCode: 'COP', effectiveDate: '2028-03-15',
+      concept: null, expenseScope: 'personal', isSmallExpense: false,
+      createdAt: '2028-01-01T00:00:00Z', updatedAt: '2028-01-01T00:00:00Z',
+    };
+    fixture.componentRef.setInput('transactionToEdit', transaction);
+    fixture.componentRef.setInput('recurrenceOccurrenceIdToEdit', 'occurrence-1');
+    fixture.componentRef.setInput('recurrenceScheduleToEdit', {
+      id: 'schedule-1', frequencyUnit: 'monthly', intervalCount: 2,
+      weekDays: null, dayOfMonth: 15, monthOfYear: null,
+      startDate: '2028-01-15', endDate: null, isActive: true,
+      template: { amount: '1000.0000' },
+    });
+    updateRecurringTransaction.mockResolvedValue('new-schedule');
+    const saved = vi.fn();
+    component.recurrenceSaved.subscribe(saved);
+    await initializeComponent();
+
+    expect(component.transactionForm.controls.amount.value).toBe(1000);
+    expect(component.transactionForm.controls.intervalCount.value).toBe(2);
+    expect(component.transactionForm.controls.isRecurring.disabled).toBe(true);
+    await component.onSave();
+    expect(updateRecurringTransaction).toHaveBeenCalledWith('occurrence-1', expect.objectContaining({
+      amount: 1000, frequencyUnit: 'monthly', intervalCount: 2,
+      startDate: '2028-03-15', dayOfMonth: 15,
+    }));
+    expect(updateTransaction).not.toHaveBeenCalled();
+    expect(saved).toHaveBeenCalledTimes(1);
   });
 
   it('should populate and save the supplied transaction in editing mode', async () => {

@@ -199,6 +199,62 @@ describe('FinancialService', () => {
     dayOfMonth: 31,
   };
 
+  it('should send the selected occurrence and new rule to update the series', async () => {
+    rpc.mockResolvedValue({ data: 'new-schedule', error: null });
+    await expect(service.updateRecurringTransaction('occurrence-1', recurringInput)).resolves.toBe('new-schedule');
+    expect(rpc).toHaveBeenCalledWith('change_recurring_transaction_from', {
+      p_occurrence_id: 'occurrence-1', p_start_date: '2028-01-31',
+      p_frequency_unit: 'monthly', p_interval_count: 2,
+      p_transaction_type: 'expense', p_category_id: 'category-1', p_amount: 200000,
+      p_end_date: '2028-07-31', p_week_days: null, p_day_of_month: 31,
+      p_subcategory_id: 'subcategory-1', p_concept: 'Arriendo',
+      p_expense_scope: 'shared', p_is_small_expense: false,
+    });
+  });
+
+  it('should propagate errors when updating a recurrence', async () => {
+    const error = new Error('Series update failed');
+    rpc.mockResolvedValue({ data: null, error });
+    await expect(service.updateRecurringTransaction('occurrence-1', recurringInput)).rejects.toBe(error);
+  });
+
+  it('should stop from the selected occurrence and return the number removed, including zero', async () => {
+    rpc.mockResolvedValue({ data: 0, error: null });
+    await expect(service.stopRecurringTransaction('occurrence-1')).resolves.toBe(0);
+    expect(rpc).toHaveBeenCalledWith('stop_recurring_transaction_from', { p_occurrence_id: 'occurrence-1' });
+  });
+
+  it('should reject missing identifiers and errors while stopping a recurrence', async () => {
+    await expect(service.stopRecurringTransaction(' ')).rejects.toThrow('identifier is required');
+    expect(rpc).not.toHaveBeenCalled();
+    const error = new Error('Stop failed');
+    rpc.mockResolvedValue({ data: null, error });
+    await expect(service.stopRecurringTransaction('occurrence-1')).rejects.toBe(error);
+    rpc.mockResolvedValue({ data: null, error: null });
+    await expect(service.stopRecurringTransaction('occurrence-1')).rejects.toThrow('did not return a count');
+  });
+
+  it('should load the schedule and its template amount for an occurrence', async () => {
+    const single = vi.fn().mockResolvedValue({ data: { schedule: {
+      id: 'schedule-1', frequency_unit: 'monthly', interval_count: 2,
+      week_days: null, day_of_month: 31, month_of_year: null,
+      start_date: '2028-01-31', end_date: null, is_active: true,
+      template: { amount: 200000 },
+    } }, error: null });
+    const eq = vi.fn().mockReturnValue({ single });
+    const select = vi.fn().mockReturnValue({ eq });
+    from.mockReturnValue({ select });
+
+    await expect(service.getRecurrenceSchedule('occurrence-1')).resolves.toEqual({
+      id: 'schedule-1', frequencyUnit: 'monthly', intervalCount: 2,
+      weekDays: null, dayOfMonth: 31, monthOfYear: null,
+      startDate: '2028-01-31', endDate: null, isActive: true,
+      template: { amount: '200000' },
+    });
+    expect(from).toHaveBeenCalledWith('recurrence_occurrences');
+    expect(eq).toHaveBeenCalledWith('id', 'occurrence-1');
+  });
+
   it('should create a recurring rule through the RPC and return its schedule ID', async () => {
     rpc.mockResolvedValue({ data: 'schedule-1', error: null });
 

@@ -21,6 +21,7 @@ import { FinancialFilterSelection } from '../../models/financial-filter-selectio
 import { FinancialFiltersComponent } from '../../components/financial-filters/financial-filters.component';
 import { FinancialTransaction } from '../../models/financial-transaction.model';
 import { FinancialTransactionFormComponent } from '../../components/financial-transaction-form/financial-transaction-form.component';
+import { RecurrenceSchedule } from '../../models/recurrence-schedule.model';
 
 @Component({
   selector: 'app-financial-activity-page',
@@ -54,6 +55,15 @@ export class FinancialActivityPage implements OnInit {
   readonly deleteErrorMessage = signal<string | null>(null);
   readonly isDeleting = signal<boolean>(false);
   readonly actionSuccessMessage = signal<string | null>(null);
+  readonly selectedRecurrenceTransactionForStopping = signal<FinancialActivityItem | null>(null);
+  readonly selectedRecurrenceTransactionForEditing = signal<FinancialActivityItem | null>(null);
+  readonly isStoppingRecurrence = signal(false);
+  readonly stopRecurrenceErrorMessage = signal<string | null>(null);
+  readonly recurrenceScheduleForEditing = signal<RecurrenceSchedule | null>(null);
+  readonly editRecurrenceErrorMessage = signal<string | null>(null);
+  readonly recurrenceClosedMessage = signal<string | null>(null);
+  readonly isCheckingRecurrence = signal(false);
+
 
   private actionSuccessMessageTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -318,4 +328,93 @@ export class FinancialActivityPage implements OnInit {
       }
     });
   }
+
+  public async onRequestStopRecurrence(transaction: FinancialActivityItem): Promise<void> {
+    const schedule = await this.loadActiveRecurrence(transaction);
+    if (schedule) {
+      this.stopRecurrenceErrorMessage.set(null);
+      this.selectedRecurrenceTransactionForStopping.set(transaction);
+    }
+  }
+
+  public onCloseStopRecurrence(): void {
+    this.selectedRecurrenceTransactionForStopping.set(null);
+    this.stopRecurrenceErrorMessage.set(null);
+  }
+
+  public async onConfirmStopRecurrence(): Promise<void> {
+    const transaction = this.selectedRecurrenceTransactionForStopping();
+
+    if(this.isStoppingRecurrence()) {
+      return;
+    }
+    
+    if (!transaction?.recurrenceOccurrenceId) {
+      return;
+    }
+
+    this.isStoppingRecurrence.set(true);
+    this.stopRecurrenceErrorMessage.set(null);
+
+    try{
+      await this.financialService.stopRecurringTransaction(transaction.recurrenceOccurrenceId);
+      this.selectedRecurrenceTransactionForStopping.set(null);
+      await this.loadActivity();
+      this.showActionSuccessMessage('La recurrencia se detuvo correctamente.');
+    } catch {
+      this.stopRecurrenceErrorMessage.set('No fue posible detener la recurrencia. Inténtalo nuevamente.');
+    } finally {
+      this.isStoppingRecurrence.set(false);
+    }
+  }
+
+  public async onRequestEditRecurrence(transaction: FinancialActivityItem): Promise<void> {
+    if (this.isCheckingRecurrence()) {
+      return;
+    }
+    this.recurrenceScheduleForEditing.set(null);
+    this.selectedRecurrenceTransactionForEditing.set(null);
+    const schedule = await this.loadActiveRecurrence(transaction);
+    if (schedule) {
+      this.recurrenceScheduleForEditing.set(schedule);
+      this.selectedRecurrenceTransactionForEditing.set(transaction);
+    }
+  }
+
+  private async loadActiveRecurrence(transaction: FinancialActivityItem): Promise<RecurrenceSchedule | null> {
+    if (this.isCheckingRecurrence() || !this.canManageTransaction(transaction) || !transaction.recurrenceOccurrenceId) {
+      return null;
+    }
+
+    this.editRecurrenceErrorMessage.set(null);
+    this.recurrenceClosedMessage.set(null);
+    this.isCheckingRecurrence.set(true);
+    try {
+      const schedule = await this.financialService.getRecurrenceSchedule(
+        transaction.recurrenceOccurrenceId,
+      );
+      if (!schedule.isActive) {
+        this.recurrenceClosedMessage.set('Esta recurrencia ya fue detenida o reemplazada y no se puede modificar.');
+        return null;
+      }
+      return schedule;
+    } catch {
+      this.editRecurrenceErrorMessage.set('No fue posible cargar la recurrencia. Inténtalo nuevamente.');
+      return null;
+    } finally {
+      this.isCheckingRecurrence.set(false);
+    }
+  }
+
+  public onCloseEditRecurrence(): void {
+    this.selectedRecurrenceTransactionForEditing.set(null);
+    this.recurrenceScheduleForEditing.set(null);
+  }
+
+  public async onRecurrenceSaved(): Promise<void> {
+    this.onCloseEditRecurrence();
+    await this.loadActivity();
+    this.showActionSuccessMessage('La recurrencia se actualizó correctamente.');
+  }
+
 }
