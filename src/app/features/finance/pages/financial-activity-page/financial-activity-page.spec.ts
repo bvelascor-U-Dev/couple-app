@@ -7,6 +7,8 @@ import { AuthService } from '../../../auth/services/auth.service';
 import type { FinancialActivityItem } from '../../models/financial-activity-item.model';
 import type { FinancialActivitySummary } from '../../models/financial-activity-summary.model';
 import { FinancialService } from '../../services/financial.service';
+import { FinancialCategoryService } from '../../services/financial-category.service';
+import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';
 import { FinancialActivityPage } from './financial-activity-page';
 
 registerLocaleData(localeEs, 'es-CO');
@@ -28,10 +30,7 @@ describe('FinancialActivityPage', () => {
   const financialServiceMock = {
     getFinancialActivity,
     getFinancialActivitySummary,
-    getCategories,
     deleteTransaction,
-    getRecurrenceSchedule,
-    stopRecurringTransaction,
   };
 
   const authServiceMock = {
@@ -117,6 +116,14 @@ describe('FinancialActivityPage', () => {
         {
           provide: CoupleSpaceService,
           useValue: coupleSpaceServiceMock,
+        },
+        {
+          provide: FinancialCategoryService,
+          useValue: { getCategories },
+        },
+        {
+          provide: FinancialRecurrenceService,
+          useValue: { getRecurrenceSchedule, stopRecurringTransaction },
         },
         {
           provide: FinancialService,
@@ -291,15 +298,25 @@ describe('FinancialActivityPage', () => {
   });
 
   const schedule = {
-    id: 'schedule-1', frequencyUnit: 'monthly' as const, intervalCount: 1,
-    weekDays: null, dayOfMonth: 4, monthOfYear: null,
-    startDate: '2026-11-04', endDate: null, isActive: true,
+    id: 'schedule-1',
+    frequencyUnit: 'monthly' as const,
+    intervalCount: 1,
+    weekDays: null,
+    dayOfMonth: 4,
+    monthOfYear: null,
+    startDate: '2026-11-04',
+    endDate: null,
+    isActive: true,
     template: { amount: '25000' },
   };
 
   it('should open recurrence editing only after loading an active owned rule', async () => {
     await initializeComponent();
-    const owned = { ...activityItems[0], createdBy: 'user-1', recurrenceOccurrenceId: 'occurrence-1' };
+    const owned = {
+      ...activityItems[0],
+      createdBy: 'user-1',
+      recurrenceOccurrenceId: 'occurrence-1',
+    };
     getRecurrenceSchedule.mockResolvedValue(schedule);
     await component.onRequestEditRecurrence(owned);
     expect(getRecurrenceSchedule).toHaveBeenCalledWith('occurrence-1');
@@ -309,17 +326,26 @@ describe('FinancialActivityPage', () => {
     expect(component.recurrenceScheduleForEditing()).toBeNull();
   });
 
-  it.each(['edit', 'stop'] as const)('should show a warning when trying to %s a closed recurrence', async (action) => {
-    await initializeComponent();
-    const owned = { ...activityItems[0], createdBy: 'user-1', recurrenceOccurrenceId: 'occurrence-1' };
-    getRecurrenceSchedule.mockResolvedValue({ ...schedule, isActive: false });
-    if (action === 'edit') await component.onRequestEditRecurrence(owned);
-    else await component.onRequestStopRecurrence(owned);
-    fixture.detectChanges();
-    expect(component.selectedRecurrenceTransactionForEditing()).toBeNull();
-    expect(component.selectedRecurrenceTransactionForStopping()).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('ya fue detenida o reemplazada');
-  });
+  it.each(['edit', 'stop'] as const)(
+    'should show a warning when trying to %s a closed recurrence',
+    async (action) => {
+      await initializeComponent();
+      const owned = {
+        ...activityItems[0],
+        createdBy: 'user-1',
+        recurrenceOccurrenceId: 'occurrence-1',
+      };
+      getRecurrenceSchedule.mockResolvedValue({ ...schedule, isActive: false });
+      if (action === 'edit') await component.onRequestEditRecurrence(owned);
+      else await component.onRequestStopRecurrence(owned);
+      fixture.detectChanges();
+      expect(component.selectedRecurrenceTransactionForEditing()).toBeNull();
+      expect(component.selectedRecurrenceTransactionForStopping()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'ya fue detenida o reemplazada',
+      );
+    },
+  );
 
   it('should not load or manage a partner-owned recurrence', async () => {
     await initializeComponent();
@@ -333,7 +359,11 @@ describe('FinancialActivityPage', () => {
   it('should show an error without opening a modal if the rule cannot be loaded', async () => {
     await initializeComponent();
     getRecurrenceSchedule.mockRejectedValue(new Error('Network error'));
-    await component.onRequestEditRecurrence({ ...activityItems[0], createdBy: 'user-1', recurrenceOccurrenceId: 'occurrence-1' });
+    await component.onRequestEditRecurrence({
+      ...activityItems[0],
+      createdBy: 'user-1',
+      recurrenceOccurrenceId: 'occurrence-1',
+    });
     expect(component.editRecurrenceErrorMessage()).toContain('No fue posible cargar');
     expect(component.selectedRecurrenceTransactionForEditing()).toBeNull();
     expect(component.isCheckingRecurrence()).toBe(false);
@@ -341,7 +371,11 @@ describe('FinancialActivityPage', () => {
 
   it('should confirm stopping an active rule, refresh the list and summary, and show success', async () => {
     await initializeComponent();
-    const owned = { ...activityItems[0], createdBy: 'user-1', recurrenceOccurrenceId: 'occurrence-1' };
+    const owned = {
+      ...activityItems[0],
+      createdBy: 'user-1',
+      recurrenceOccurrenceId: 'occurrence-1',
+    };
     getRecurrenceSchedule.mockResolvedValue(schedule);
     stopRecurringTransaction.mockResolvedValue(3);
     getFinancialActivity.mockClear();
@@ -358,7 +392,11 @@ describe('FinancialActivityPage', () => {
 
   it('should keep the confirmation open and display a stop error', async () => {
     await initializeComponent();
-    const owned = { ...activityItems[0], createdBy: 'user-1', recurrenceOccurrenceId: 'occurrence-1' };
+    const owned = {
+      ...activityItems[0],
+      createdBy: 'user-1',
+      recurrenceOccurrenceId: 'occurrence-1',
+    };
     getRecurrenceSchedule.mockResolvedValue(schedule);
     stopRecurringTransaction.mockRejectedValue(new Error('Stop failed'));
     await component.onRequestStopRecurrence(owned);

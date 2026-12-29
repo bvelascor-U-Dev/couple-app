@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FinancialService } from '../../services/financial.service';
+import { FinancialCategoryService } from '../../services/financial-category.service';
+import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';
 import { FinancialCategory } from '../../models/financial-category.model';
 import { FinancialSubcategory } from '../../models/financial-subcategory.model';
 import {
@@ -33,6 +35,8 @@ import { RecurrenceSchedule } from '../../models/recurrence-schedule.model';
 })
 export class FinancialTransactionFormComponent implements OnInit {
   private readonly financialService = inject(FinancialService);
+  private readonly financialCategoryService = inject(FinancialCategoryService);
+  private readonly financialRecurrenceService = inject(FinancialRecurrenceService);
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly categories = signal<FinancialCategory[]>([]);
@@ -161,7 +165,7 @@ export class FinancialTransactionFormComponent implements OnInit {
     this.loadErrorMessage.set(null);
     try {
       const categories: FinancialCategory[] =
-        await this.financialService.getCategories(transactionType);
+        await this.financialCategoryService.getCategories(transactionType);
       this.categories.set(categories);
     } catch {
       this.loadErrorMessage.set(
@@ -236,7 +240,9 @@ export class FinancialTransactionFormComponent implements OnInit {
       }
 
       if (endDate && endDate < effectiveDate) {
-        this.saveErrorMessage.set('La fecha de finalización no puede ser anterior a la fecha de inicio.');
+        this.saveErrorMessage.set(
+          'La fecha de finalización no puede ser anterior a la fecha de inicio.',
+        );
         this.transactionForm.controls.endDate.markAsTouched();
         return;
       }
@@ -274,13 +280,14 @@ export class FinancialTransactionFormComponent implements OnInit {
           startDate: effectiveDate,
           endDate: endDate || null,
           weekDays: frequencyUnit === 'weekly' ? weekDays : null,
-          dayOfMonth:
-            frequencyUnit === 'monthly' ? Number(effectiveDate.slice(8, 10)) : null,
+          dayOfMonth: frequencyUnit === 'monthly' ? Number(effectiveDate.slice(8, 10)) : null,
         };
 
-        await this.financialService.updateRecurringTransaction(occurrenceId, recurringInput);
+        await this.financialRecurrenceService.updateRecurringTransaction(
+          occurrenceId,
+          recurringInput,
+        );
         this.recurrenceSaved.emit();
-
       } else if (transactionToEdit) {
         const savedTransaction = await this.financialService.updateTransaction(
           transactionToEdit.id,
@@ -295,11 +302,10 @@ export class FinancialTransactionFormComponent implements OnInit {
           startDate: effectiveDate,
           endDate: endDate || null,
           weekDays: frequencyUnit === 'weekly' ? weekDays : null,
-          dayOfMonth:
-            frequencyUnit === 'monthly' ? Number(effectiveDate.slice(8, 10)) : null,
+          dayOfMonth: frequencyUnit === 'monthly' ? Number(effectiveDate.slice(8, 10)) : null,
         };
 
-        await this.financialService.createRecurringTransaction(recurringInput);
+        await this.financialRecurrenceService.createRecurringTransaction(recurringInput);
         this.showSuccessMessage('La recurrencia se creó correctamente.');
         this.resetFieldsForNextTransaction();
       } else {
@@ -336,7 +342,7 @@ export class FinancialTransactionFormComponent implements OnInit {
 
     try {
       const subcategories: FinancialSubcategory[] =
-        await this.financialService.getSubcategories(categoryId);
+        await this.financialCategoryService.getSubcategories(categoryId);
       this.subcategories.set(subcategories);
     } catch {
       this.subcategoryErrorMessage.set(
@@ -445,11 +451,12 @@ export class FinancialTransactionFormComponent implements OnInit {
 
     switch (frequencyUnit) {
       case 'daily':
-        description = intervalCount === 1
-          ? 'Se repetirá todos los días.'
-          : intervalCount === 2
-            ? 'Se repetirá día de por medio.'
-            : `Se repetirá cada ${intervalCount} días.`;
+        description =
+          intervalCount === 1
+            ? 'Se repetirá todos los días.'
+            : intervalCount === 2
+              ? 'Se repetirá día de por medio.'
+              : `Se repetirá cada ${intervalCount} días.`;
         break;
 
       case 'weekly': {
@@ -462,15 +469,15 @@ export class FinancialTransactionFormComponent implements OnInit {
         }
 
         const lastDay = dayNames[dayNames.length - 1];
-        const daysText = dayNames.length === 1
-          ? lastDay
-          : `${dayNames.slice(0, -1).join(', ')} y ${lastDay}`;
+        const daysText =
+          dayNames.length === 1 ? lastDay : `${dayNames.slice(0, -1).join(', ')} y ${lastDay}`;
 
-        const weekText = intervalCount === 1
-          ? 'todas las semanas'
-          : intervalCount === 2
-            ? 'semana de por medio'
-            : `cada ${intervalCount} semanas (${intervalCount - 1} semanas de pausa)`;
+        const weekText =
+          intervalCount === 1
+            ? 'todas las semanas'
+            : intervalCount === 2
+              ? 'semana de por medio'
+              : `cada ${intervalCount} semanas (${intervalCount - 1} semanas de pausa)`;
 
         description = `Se repetirá ${weekText}, los ${daysText}.`;
         break;
@@ -481,18 +488,20 @@ export class FinancialTransactionFormComponent implements OnInit {
         break;
 
       case 'monthly':
-        description = intervalCount === 1
-          ? `Se repetirá todos los meses, el día ${dayOfMonth}.`
-          : `Se repetirá cada ${intervalCount} meses, el día ${dayOfMonth}.`;
+        description =
+          intervalCount === 1
+            ? `Se repetirá todos los meses, el día ${dayOfMonth}.`
+            : `Se repetirá cada ${intervalCount} meses, el día ${dayOfMonth}.`;
         if (dayOfMonth > 28) {
           description += ' En meses más cortos se usará su último día.';
         }
         break;
 
       case 'yearly':
-        description = intervalCount === 1
-          ? `Se repetirá todos los años, el ${dateFormatter.format(startDate)}.`
-          : `Se repetirá cada ${intervalCount} años, el ${dateFormatter.format(startDate)}.`;
+        description =
+          intervalCount === 1
+            ? `Se repetirá todos los años, el ${dateFormatter.format(startDate)}.`
+            : `Se repetirá cada ${intervalCount} años, el ${dateFormatter.format(startDate)}.`;
         break;
     }
 

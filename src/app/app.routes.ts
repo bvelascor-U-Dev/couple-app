@@ -51,6 +51,11 @@ export const routes: Routes = [
               path:'dashboard',
               loadComponent: ()=> 
                   import('./features/finance/pages/financial-dashboard-page/financial-dashboard-page').then((m)=> m.FinancialDashboardPage)  
+            },
+            {
+              path:'budgets',
+              loadComponent: ()=> 
+                  import('./features/finance/pages/finacial-budgets-page/finacial-budgets-page').then((m)=> m.FinacialBudgetsPage)  
             }
           ]
 
