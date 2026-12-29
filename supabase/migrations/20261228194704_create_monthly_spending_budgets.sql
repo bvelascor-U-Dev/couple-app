@@ -130,9 +130,16 @@ FROM PUBLIC, anon, authenticated;
 
 ALTER TABLE public.financial_budgets ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Members can view budgets in their couple space"
+CREATE POLICY "Members can view shared or owned personal budgets"
 ON public.financial_budgets FOR SELECT TO authenticated
-USING (public.is_couple_space_member(couple_space_id));
+USING (
+    public.is_couple_space_member(couple_space_id)
+    AND (scope = 'shared' OR owner_id = (SELECT auth.uid()))
+);
+
+COMMENT ON POLICY "Members can view shared or owned personal budgets"
+ON public.financial_budgets IS
+'Members can read shared budgets and their own personal budgets only. Partner-owned personal budgets remain private, including through the progress RPC, which runs as SECURITY INVOKER.';
 
 CREATE POLICY "Members can create personal or shared budgets"
 ON public.financial_budgets FOR INSERT TO authenticated
@@ -167,7 +174,7 @@ REVOKE ALL ON TABLE public.financial_budgets FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.financial_budgets TO authenticated;
 
 COMMENT ON TABLE public.financial_budgets IS
-'Standing monthly expense limits, without a configured month. The current configuration applies to any queried month. Personal budgets belong to their creator; shared budgets can be managed by either member. Limits can overlap and consumption must not be summed across budgets.';
+'Standing monthly expense limits, without a configured month. Current settings apply to any queried month. Personal budgets are visible and manageable only by their owner; shared budgets are visible and manageable by either member. Limits can overlap and consumption must not be summed across budgets.';
 COMMENT ON COLUMN public.financial_budgets.owner_id IS
 'Authenticated creator for personal budgets; NULL for shared budgets. Personal budgets cannot be assigned to the partner.';
 COMMENT ON COLUMN public.financial_budgets.scope IS
