@@ -1,4 +1,9 @@
 <section class="mx-auto max-w-6xl space-y-6 pb-8">
+  @if (actionSuccessMessage(); as message) {
+    <div class="toast toast-top toast-center z-50">
+      <div class="alert alert-success shadow-lg" role="status">{{ message }}</div>
+    </div>
+  }
   <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div>
       <h2 class="text-xl font-bold tracking-tight text-primary lg:text-2xl">Presupuestos</h2>
@@ -216,6 +221,7 @@
             <th>Gastado</th>
             <th>Progreso</th>
             <th>Estado</th>
+            <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -350,6 +356,51 @@
                   <span class="text-xs text-base-content/55">Sin información</span>
                 }
               </td>
+              <td>
+                <button
+                  class="btn btn-ghost btn-sm btn-square rounded-xl text-base-content/60 hover:bg-primary/10 hover:text-primary"
+                  type="button"
+                  [attr.aria-label]="'Acciones de ' + row.title"
+                  [attr.popovertarget]="'budget-actions-' + row.budget.id"
+                  [style.anchor-name]="'--budget-actions-' + row.budget.id"
+                >
+                  <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1.5" />
+                    <circle cx="12" cy="12" r="1.5" />
+                    <circle cx="12" cy="19" r="1.5" />
+                  </svg>
+                </button>
+                <ul
+                  popover="auto"
+                  [id]="'budget-actions-' + row.budget.id"
+                  [style.position-anchor]="'--budget-actions-' + row.budget.id"
+                  style="position: fixed; top: anchor(bottom); left: anchor(right); margin: 0.5rem 0 0; transform: translateX(-100%);"
+                  class="menu w-44 rounded-xl border border-base-300 bg-base-100 p-2 text-left shadow-xl [&:not(:popover-open)]:hidden"
+                >
+                  <li>
+                    <button type="button"
+                    [attr.popovertarget]="'budget-actions-' + row.budget.id"
+                    popovertargetaction="hide"
+                    (click)="onRequestEditBudget(row.budget)">
+                      <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                      Editar
+                    </button>
+                  </li>
+                  <li>
+                    <button class="text-error hover:bg-error/10" type="button"
+                      [attr.popovertarget]="'budget-actions-' + row.budget.id"
+                      popovertargetaction="hide"
+                      (click)="onRequestDeleteBudget(row.budget)">
+                      <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
+                      </svg>
+                      Eliminar
+                    </button>
+                  </li>
+                </ul>
+              </td>
             </tr>
           }
         </tbody>
@@ -384,6 +435,62 @@
         </button>
 
         <app-financial-budget-form (budgetSaved)="onBudgetSaved()" />
+      </div>
+    </div>
+  }
+  @if( selectedBudgetForEditing()) {
+    <div class="modal modal-open" role="dialog" aria-modal="true" aria-label="Editar presupuesto">
+      <div class="modal-box relative w-[calc(100%-2rem)] max-w-xl p-5 pt-12 sm:p-8 sm:pt-12">
+        <button
+          class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3"
+          type="button"
+          aria-label="Cerrar formulario de presupuesto"
+          (click)="selectedBudgetForEditing.set(null)"
+        >
+          <svg
+            class="size-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+
+        <app-financial-budget-form
+          [budgetToEdit]="selectedBudgetForEditing()"
+          (budgetSaved)="onBudgetSaved()"
+        />
+      </div>
+    </div>
+  }
+  @if (selectedBudgetForDeletion(); as budget) {
+    <div class="modal modal-open" role="alertdialog" aria-modal="true" aria-labelledby="delete-budget-title" aria-describedby="delete-budget-description">
+      <div class="modal-box max-w-md">
+        <span class="mb-4 flex size-11 items-center justify-center rounded-xl bg-error/10 text-error" aria-hidden="true">
+          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></svg>
+        </span>
+        <h3 id="delete-budget-title" class="text-lg font-bold text-base-content">¿Eliminar presupuesto?</h3>
+        <p id="delete-budget-description" class="mt-3 text-sm leading-relaxed text-base-content/70">
+          Eliminarás este límite {{ budget.scope === 'shared' ? 'compartido' : 'personal' }} de
+          <span class="font-semibold text-base-content">$ {{ budget.amount | currency: budget.currencyCode : '' : '1.0-0' : 'es-CO' }}</span>.
+          Tus transacciones se conservarán. Esta acción no se puede deshacer.
+        </p>
+        @if (deleteBudgetErrorMessage(); as message) {
+          <div class="mt-4 rounded-xl border border-error/25 bg-error/10 p-3 text-sm text-error" role="alert">{{ message }}</div>
+        }
+        <div class="modal-action">
+          <button class="btn btn-ghost rounded-xl" type="button" [disabled]="isDeletingBudget()" (click)="onCloseDeleteBudget()">Cancelar</button>
+          <button class="btn btn-error rounded-xl" type="button" [disabled]="isDeletingBudget()" (click)="confirmDeleteBudget()">
+            @if (isDeletingBudget()) {
+              <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+              Eliminando...
+            } @else { Eliminar presupuesto }
+          </button>
+        </div>
       </div>
     </div>
   }

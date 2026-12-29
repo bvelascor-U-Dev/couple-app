@@ -1,7 +1,11 @@
 <section class="mx-auto w-full max-w-xl">
   <header class="mb-5">
     <p class="text-xs font-semibold uppercase tracking-wide text-primary">Tus límites de gasto</p>
-    <h2 class="mt-1 text-xl font-bold text-base-content sm:text-2xl">Crear presupuesto</h2>
+    @if(isEditing()){
+      <h2 class="mt-1 text-xl font-bold text-base-content sm:text-2xl">Editar presupuesto</h2>
+    } @else {
+      <h2 class="mt-1 text-xl font-bold text-base-content sm:text-2xl">Crear presupuesto</h2>
+    }
     <p class="mt-2 text-sm text-base-content/65">
       Define un límite que se evaluará cada mes mientras esté activo.
     </p>

@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { FinancialBudgetForm } from '../../components/financial-budget-form/financial-budget-form';
 import { FinancialBudgetService } from '../../services/financial-budget.service';
@@ -14,8 +14,17 @@ import { FinancialBudgetProgress } from '../../models/financial-budget-progress.
 export class FinacialBudgetsPage implements OnInit {
   private readonly financialBudgetService = inject(FinancialBudgetService);
   private readonly coupleSpaceService = inject(CoupleSpaceService);
+  private readonly destroyRef = inject(DestroyRef);
+  private successMessageTimeout: ReturnType<typeof setTimeout> | null = null;
 
   readonly isCreatingBudget = signal(false);
+  readonly selectedBudgetForEditing = signal<FinancialBudget | null>(null);
+  readonly selectedBudgetForDeletion = signal<FinancialBudget | null>(null);
+  readonly isEditingBudget = computed(() => this.selectedBudgetForEditing() !== null);
+  readonly isDeletingBudget = signal(false);
+  readonly editBudgetErrorMessage = signal<string | null>(null);
+  readonly deleteBudgetErrorMessage = signal<string | null>(null);
+  readonly actionSuccessMessage = signal<string | null>(null);
   readonly budgets = signal<FinancialBudget[]>([]);
   readonly progressBudgets = signal<FinancialBudgetProgress[]>([]);
   readonly isLoadingBudgets = signal(false);
@@ -57,6 +66,11 @@ export class FinacialBudgetsPage implements OnInit {
   });
 
   public async ngOnInit(): Promise<void> {
+    this.destroyRef.onDestroy(() => {
+      if (this.successMessageTimeout !== null) {
+        clearTimeout(this.successMessageTimeout);
+      }
+    });
     await this.loadBudgets();
   }
 
@@ -93,6 +107,7 @@ export class FinacialBudgetsPage implements OnInit {
 
   public async onBudgetSaved(): Promise<void> {
     this.isCreatingBudget.set(false);
+    this.selectedBudgetForEditing.set(null);
     await this.loadBudgets();
   }
 
@@ -108,6 +123,61 @@ export class FinacialBudgetsPage implements OnInit {
 
     this.selectedMonth.set(`${nextYear}-${nextMonth}-01`);
     await this.loadBudgets();
+  }
+
+  public onRequestEditBudget(budget: FinancialBudget): void {
+    this.selectedBudgetForEditing.set(budget);
+    this.editBudgetErrorMessage.set(null);
+  }
+
+  public onRequestDeleteBudget(budget: FinancialBudget): void {
+    if (this.isDeletingBudget()) {
+      return;
+    }
+
+    this.deleteBudgetErrorMessage.set(null);
+    this.selectedBudgetForDeletion.set(budget);
+  }
+
+  public onCloseDeleteBudget(): void {
+    if (this.isDeletingBudget()) {
+      return;
+    }
+
+    this.selectedBudgetForDeletion.set(null);
+    this.deleteBudgetErrorMessage.set(null);
+  }
+
+  public async confirmDeleteBudget(): Promise<void> {
+    const budget = this.selectedBudgetForDeletion();
+    if (!budget || this.isDeletingBudget()) {
+      return;
+    }
+
+    this.deleteBudgetErrorMessage.set(null);
+    this.isDeletingBudget.set(true);
+
+    try {
+      await this.financialBudgetService.deleteBudget(budget.id);
+      this.selectedBudgetForDeletion.set(null);
+      await this.loadBudgets();
+      this.showActionSuccessMessage('El presupuesto se eliminó correctamente.');
+    } catch {
+      this.deleteBudgetErrorMessage.set('No fue posible eliminar el presupuesto. Inténtalo nuevamente.');
+    } finally {
+      this.isDeletingBudget.set(false);
+    }
+  }
+
+  private showActionSuccessMessage(message: string): void {
+    if (this.successMessageTimeout !== null) {
+      clearTimeout(this.successMessageTimeout);
+    }
+    this.actionSuccessMessage.set(message);
+    this.successMessageTimeout = setTimeout(() => {
+      this.actionSuccessMessage.set(null);
+      this.successMessageTimeout = null;
+    }, 3000);
   }
 
 }

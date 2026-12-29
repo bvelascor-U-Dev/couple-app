@@ -99,7 +99,10 @@ export class FinancialBudgetService {
     const { data, error } = await this.supabase
       .from('financial_budgets')
       .select('*')
-      .eq('couple_space_id', coupleSpaceId);
+      .eq('couple_space_id', coupleSpaceId)
+      .order('is_active', { ascending: false })
+      .order('amount', { ascending: false })
+      .order('created_at', { ascending: false });
 
     if (error) {
       throw error;
