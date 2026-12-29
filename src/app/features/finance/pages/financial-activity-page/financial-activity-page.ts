@@ -8,6 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { FinancialService } from '../../services/financial.service';
+import { FinancialCategoryService } from '../../services/financial-category.service';
+import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';
 import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { CoupleSpaceOverview } from '../../../couple-space/models/couple-space-overview.model';
@@ -33,6 +35,8 @@ export class FinancialActivityPage implements OnInit {
   private readonly hostElement = inject(ElementRef<HTMLElement>);
 
   private readonly financialService = inject(FinancialService);
+  private readonly financialCategoryService = inject(FinancialCategoryService);
+  private readonly financialRecurrenceService = inject(FinancialRecurrenceService);
   private readonly coupleSpaceService = inject(CoupleSpaceService);
   private readonly authService = inject(AuthService);
   readonly activityItems = signal<FinancialActivityItem[]>([]);
@@ -63,7 +67,6 @@ export class FinancialActivityPage implements OnInit {
   readonly editRecurrenceErrorMessage = signal<string | null>(null);
   readonly recurrenceClosedMessage = signal<string | null>(null);
   readonly isCheckingRecurrence = signal(false);
-
 
   private actionSuccessMessageTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -213,7 +216,7 @@ export class FinancialActivityPage implements OnInit {
     this.categoryErrorMessage.set(null);
 
     try {
-      const categories = await this.financialService.getCategories(
+      const categories = await this.financialCategoryService.getCategories(
         this.selectedFilters().transactionType,
       );
 
@@ -345,10 +348,10 @@ export class FinancialActivityPage implements OnInit {
   public async onConfirmStopRecurrence(): Promise<void> {
     const transaction = this.selectedRecurrenceTransactionForStopping();
 
-    if(this.isStoppingRecurrence()) {
+    if (this.isStoppingRecurrence()) {
       return;
     }
-    
+
     if (!transaction?.recurrenceOccurrenceId) {
       return;
     }
@@ -356,13 +359,17 @@ export class FinancialActivityPage implements OnInit {
     this.isStoppingRecurrence.set(true);
     this.stopRecurrenceErrorMessage.set(null);
 
-    try{
-      await this.financialService.stopRecurringTransaction(transaction.recurrenceOccurrenceId);
+    try {
+      await this.financialRecurrenceService.stopRecurringTransaction(
+        transaction.recurrenceOccurrenceId,
+      );
       this.selectedRecurrenceTransactionForStopping.set(null);
       await this.loadActivity();
       this.showActionSuccessMessage('La recurrencia se detuvo correctamente.');
     } catch {
-      this.stopRecurrenceErrorMessage.set('No fue posible detener la recurrencia. Inténtalo nuevamente.');
+      this.stopRecurrenceErrorMessage.set(
+        'No fue posible detener la recurrencia. Inténtalo nuevamente.',
+      );
     } finally {
       this.isStoppingRecurrence.set(false);
     }
@@ -381,8 +388,14 @@ export class FinancialActivityPage implements OnInit {
     }
   }
 
-  private async loadActiveRecurrence(transaction: FinancialActivityItem): Promise<RecurrenceSchedule | null> {
-    if (this.isCheckingRecurrence() || !this.canManageTransaction(transaction) || !transaction.recurrenceOccurrenceId) {
+  private async loadActiveRecurrence(
+    transaction: FinancialActivityItem,
+  ): Promise<RecurrenceSchedule | null> {
+    if (
+      this.isCheckingRecurrence() ||
+      !this.canManageTransaction(transaction) ||
+      !transaction.recurrenceOccurrenceId
+    ) {
       return null;
     }
 
@@ -390,16 +403,20 @@ export class FinancialActivityPage implements OnInit {
     this.recurrenceClosedMessage.set(null);
     this.isCheckingRecurrence.set(true);
     try {
-      const schedule = await this.financialService.getRecurrenceSchedule(
+      const schedule = await this.financialRecurrenceService.getRecurrenceSchedule(
         transaction.recurrenceOccurrenceId,
       );
       if (!schedule.isActive) {
-        this.recurrenceClosedMessage.set('Esta recurrencia ya fue detenida o reemplazada y no se puede modificar.');
+        this.recurrenceClosedMessage.set(
+          'Esta recurrencia ya fue detenida o reemplazada y no se puede modificar.',
+        );
         return null;
       }
       return schedule;
     } catch {
-      this.editRecurrenceErrorMessage.set('No fue posible cargar la recurrencia. Inténtalo nuevamente.');
+      this.editRecurrenceErrorMessage.set(
+        'No fue posible cargar la recurrencia. Inténtalo nuevamente.',
+      );
       return null;
     } finally {
       this.isCheckingRecurrence.set(false);
@@ -416,5 +433,4 @@ export class FinancialActivityPage implements OnInit {
     await this.loadActivity();
     this.showActionSuccessMessage('La recurrencia se actualizó correctamente.');
   }
-
 }

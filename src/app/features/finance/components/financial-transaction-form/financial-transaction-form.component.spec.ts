@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FinancialCategory } from '../../models/financial-category.model';
 import { FinancialTransaction } from '../../models/financial-transaction.model';
 import { FinancialService } from '../../services/financial.service';
+import { FinancialCategoryService } from '../../services/financial-category.service';
+import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';
 import { FinancialTransactionFormComponent } from './financial-transaction-form.component';
 
 describe('FinancialTransactionFormComponent', () => {
@@ -13,12 +15,8 @@ describe('FinancialTransactionFormComponent', () => {
   const updateRecurringTransaction = vi.fn();
 
   const financialServiceMock = {
-    getCategories,
-    getSubcategories,
     createTransaction,
-    createRecurringTransaction,
     updateTransaction,
-    updateRecurringTransaction,
   };
 
   const expenseCategories: FinancialCategory[] = [
@@ -42,6 +40,14 @@ describe('FinancialTransactionFormComponent', () => {
     await TestBed.configureTestingModule({
       imports: [FinancialTransactionFormComponent],
       providers: [
+        {
+          provide: FinancialCategoryService,
+          useValue: { getCategories, getSubcategories },
+        },
+        {
+          provide: FinancialRecurrenceService,
+          useValue: { createRecurringTransaction, updateRecurringTransaction },
+        },
         {
           provide: FinancialService,
           useValue: financialServiceMock,
@@ -264,7 +270,9 @@ describe('FinancialTransactionFormComponent', () => {
     });
 
     expect(component.getRecurrenceSummary()).toContain('todos los meses, el día 31');
-    expect(component.getRecurrenceSummary()).toContain('En meses más cortos se usará su último día');
+    expect(component.getRecurrenceSummary()).toContain(
+      'En meses más cortos se usará su último día',
+    );
   });
 
   it('should clear schedule fields when recurrence is turned off', async () => {
@@ -289,42 +297,42 @@ describe('FinancialTransactionFormComponent', () => {
     { frequencyUnit: 'daily', intervalCount: 3 },
     { frequencyUnit: 'semi_monthly', intervalCount: 1 },
     { frequencyUnit: 'yearly', intervalCount: 2 },
-  ] as const)('should save a $frequencyUnit recurrence without unused schedule fields', async ({
-    frequencyUnit,
-    intervalCount,
-  }) => {
-    await initializeComponent();
-    createRecurringTransaction.mockResolvedValue('schedule-1');
+  ] as const)(
+    'should save a $frequencyUnit recurrence without unused schedule fields',
+    async ({ frequencyUnit, intervalCount }) => {
+      await initializeComponent();
+      createRecurringTransaction.mockResolvedValue('schedule-1');
 
-    component.transactionForm.patchValue({
-      transactionType: 'income',
-      categoryId: 'income-category-1',
-      amount: 4000000,
-      effectiveDate: '2028-02-29',
-      expenseScope: 'shared',
-      isSmallExpense: true,
-      isRecurring: true,
-      frequencyUnit,
-      intervalCount,
-    });
-
-    await component.onSave();
-
-    expect(createRecurringTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
+      component.transactionForm.patchValue({
         transactionType: 'income',
-        expenseScope: null,
-        isSmallExpense: false,
+        categoryId: 'income-category-1',
+        amount: 4000000,
+        effectiveDate: '2028-02-29',
+        expenseScope: 'shared',
+        isSmallExpense: true,
+        isRecurring: true,
         frequencyUnit,
         intervalCount,
-        startDate: '2028-02-29',
-        endDate: null,
-        weekDays: null,
-        dayOfMonth: null,
-      }),
-    );
-    expect(createTransaction).not.toHaveBeenCalled();
-  });
+      });
+
+      await component.onSave();
+
+      expect(createRecurringTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          transactionType: 'income',
+          expenseScope: null,
+          isSmallExpense: false,
+          frequencyUnit,
+          intervalCount,
+          startDate: '2028-02-29',
+          endDate: null,
+          weekDays: null,
+          dayOfMonth: null,
+        }),
+      );
+      expect(createTransaction).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     { frequencyUnit: 'daily', intervalCount: 366 },
@@ -333,27 +341,27 @@ describe('FinancialTransactionFormComponent', () => {
     { frequencyUnit: 'yearly', intervalCount: 11 },
     { frequencyUnit: 'semi_monthly', intervalCount: 2 },
     { frequencyUnit: 'daily', intervalCount: 1.5 },
-  ] as const)('should reject an invalid $frequencyUnit interval of $intervalCount', async ({
-    frequencyUnit,
-    intervalCount,
-  }) => {
-    await initializeComponent();
-    component.transactionForm.patchValue({
-      categoryId: 'expense-category-1',
-      amount: 25000,
-      isRecurring: true,
-      frequencyUnit,
-      intervalCount,
-    });
+  ] as const)(
+    'should reject an invalid $frequencyUnit interval of $intervalCount',
+    async ({ frequencyUnit, intervalCount }) => {
+      await initializeComponent();
+      component.transactionForm.patchValue({
+        categoryId: 'expense-category-1',
+        amount: 25000,
+        isRecurring: true,
+        frequencyUnit,
+        intervalCount,
+      });
 
-    await component.onSave();
+      await component.onSave();
 
-    expect(createRecurringTransaction).not.toHaveBeenCalled();
-    expect(component.saveErrorMessage()).toBe(
-      'Ingresa un intervalo válido para la frecuencia elegida.',
-    );
-    expect(component.transactionForm.controls.intervalCount.touched).toBe(true);
-  });
+      expect(createRecurringTransaction).not.toHaveBeenCalled();
+      expect(component.saveErrorMessage()).toBe(
+        'Ingresa un intervalo válido para la frecuencia elegida.',
+      );
+      expect(component.transactionForm.controls.intervalCount.touched).toBe(true);
+    },
+  );
 
   it('should reject a recurrence ending before its start date', async () => {
     await initializeComponent();
@@ -398,7 +406,10 @@ describe('FinancialTransactionFormComponent', () => {
     await initializeComponent();
     let finishRequest!: (scheduleId: string) => void;
     createRecurringTransaction.mockImplementation(
-      () => new Promise<string>((resolve) => { finishRequest = resolve; }),
+      () =>
+        new Promise<string>((resolve) => {
+          finishRequest = resolve;
+        }),
     );
     component.transactionForm.patchValue({
       categoryId: 'expense-category-1',
@@ -420,18 +431,33 @@ describe('FinancialTransactionFormComponent', () => {
 
   it('should populate and update the recurring series from the selected occurrence', async () => {
     const transaction: FinancialTransaction = {
-      id: 'transaction-1', coupleSpaceId: 'space-1', createdBy: 'user-1',
-      transactionType: 'expense', categoryId: 'expense-category-1', subcategoryId: null,
-      amount: '900.0000', currencyCode: 'COP', effectiveDate: '2028-03-15',
-      concept: null, expenseScope: 'personal', isSmallExpense: false,
-      createdAt: '2028-01-01T00:00:00Z', updatedAt: '2028-01-01T00:00:00Z',
+      id: 'transaction-1',
+      coupleSpaceId: 'space-1',
+      createdBy: 'user-1',
+      transactionType: 'expense',
+      categoryId: 'expense-category-1',
+      subcategoryId: null,
+      amount: '900.0000',
+      currencyCode: 'COP',
+      effectiveDate: '2028-03-15',
+      concept: null,
+      expenseScope: 'personal',
+      isSmallExpense: false,
+      createdAt: '2028-01-01T00:00:00Z',
+      updatedAt: '2028-01-01T00:00:00Z',
     };
     fixture.componentRef.setInput('transactionToEdit', transaction);
     fixture.componentRef.setInput('recurrenceOccurrenceIdToEdit', 'occurrence-1');
     fixture.componentRef.setInput('recurrenceScheduleToEdit', {
-      id: 'schedule-1', frequencyUnit: 'monthly', intervalCount: 2,
-      weekDays: null, dayOfMonth: 15, monthOfYear: null,
-      startDate: '2028-01-15', endDate: null, isActive: true,
+      id: 'schedule-1',
+      frequencyUnit: 'monthly',
+      intervalCount: 2,
+      weekDays: null,
+      dayOfMonth: 15,
+      monthOfYear: null,
+      startDate: '2028-01-15',
+      endDate: null,
+      isActive: true,
       template: { amount: '1000.0000' },
     });
     updateRecurringTransaction.mockResolvedValue('new-schedule');
@@ -443,10 +469,16 @@ describe('FinancialTransactionFormComponent', () => {
     expect(component.transactionForm.controls.intervalCount.value).toBe(2);
     expect(component.transactionForm.controls.isRecurring.disabled).toBe(true);
     await component.onSave();
-    expect(updateRecurringTransaction).toHaveBeenCalledWith('occurrence-1', expect.objectContaining({
-      amount: 1000, frequencyUnit: 'monthly', intervalCount: 2,
-      startDate: '2028-03-15', dayOfMonth: 15,
-    }));
+    expect(updateRecurringTransaction).toHaveBeenCalledWith(
+      'occurrence-1',
+      expect.objectContaining({
+        amount: 1000,
+        frequencyUnit: 'monthly',
+        intervalCount: 2,
+        startDate: '2028-03-15',
+        dayOfMonth: 15,
+      }),
+    );
     expect(updateTransaction).not.toHaveBeenCalled();
     expect(saved).toHaveBeenCalledTimes(1);
   });
