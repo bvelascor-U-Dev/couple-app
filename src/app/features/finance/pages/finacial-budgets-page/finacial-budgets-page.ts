@@ -1,8 +1,120 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { FinancialBudgetForm } from '../../components/financial-budget-form/financial-budget-form';
+import { FinancialBudgetService } from '../../services/financial-budget.service';
+import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
+import { FinancialBudget } from '../../models/financial-budget.model';
+import { FinancialBudgetProgress } from '../../models/financial-budget-progress.model';
 
 @Component({
   selector: 'app-finacial-budgets-page',
-  imports: [],
+  imports: [FinancialBudgetForm, CurrencyPipe, DecimalPipe],
   templateUrl: './finacial-budgets-page.html',
 })
-export class FinacialBudgetsPage {}
+export class FinacialBudgetsPage implements OnInit {
+  private readonly financialBudgetService = inject(FinancialBudgetService);
+  private readonly coupleSpaceService = inject(CoupleSpaceService);
+
+  readonly isCreatingBudget = signal(false);
+  readonly budgets = signal<FinancialBudget[]>([]);
+  readonly progressBudgets = signal<FinancialBudgetProgress[]>([]);
+  readonly isLoadingBudgets = signal(false);
+  readonly errorLoadingBudgetsMessage = signal<string | null>(null);
+  readonly selectedMonth = signal<string>(this.getCurrentMonth());
+  readonly selectedScope = signal<'all' | 'personal' | 'shared'>('all');
+  readonly visibleBudgets = computed(() => {
+    const scope = this.selectedScope();
+    const budgets = this.budgets();
+
+    if (scope === 'all') {
+      return budgets;
+    }
+
+    return budgets.filter((budget) => budget.scope === scope);
+  });
+
+  readonly selectedMonthLabel = computed(() => {
+    const [year, month] = this.selectedMonth().split('-').map(Number);
+    return new Intl.DateTimeFormat('es-CO', { month: 'short', year: 'numeric' })
+      .format(new Date(year, month - 1, 1));
+  });
+
+  readonly budgetRows = computed(() => {
+    const progressById = new Map(this.progressBudgets().map((item) => [item.budgetId, item]));
+    return this.visibleBudgets().map((budget) => {
+      const progress = budget.isActive ? progressById.get(budget.id) : undefined;
+      const percentage = Number(progress?.percentageUsed ?? 0);
+      return {
+        budget,
+        progress,
+        percentage,
+        barValue: Math.min(100, Math.max(0, percentage)),
+        title: budget.categoryId
+          ? progress?.categoryName ?? 'Por categoría'
+          : budget.onlySmallExpenses ? 'Gastos hormiga' : 'General',
+      };
+    });
+  });
+
+  public async ngOnInit(): Promise<void> {
+    await this.loadBudgets();
+  }
+
+  private getCurrentMonth(): string {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}-01`;
+  }
+
+  public async loadBudgets(): Promise<void> {
+    this.isLoadingBudgets.set(true);
+    this.errorLoadingBudgetsMessage.set(null);
+    try{
+
+      const coupleSpace = await this.coupleSpaceService.getCurrentCoupleSpace();
+      if(!coupleSpace){
+        this.errorLoadingBudgetsMessage.set('No couple space found');
+        return;
+      }
+      const[ budgets, progressBudgets] = await Promise.all([
+        this.financialBudgetService.getBudgets(coupleSpace.coupleSpace.id),
+        this.financialBudgetService.getMonthlyBudgetProgress(coupleSpace.coupleSpace.id, this.selectedMonth())
+      ]);
+      this.budgets.set(budgets);
+      this.progressBudgets.set(progressBudgets);
+
+    } catch{
+      this.errorLoadingBudgetsMessage.set('Error loading budgets');
+    } finally {
+      this.isLoadingBudgets.set(false);
+    }
+  }
+
+  public async onBudgetSaved(): Promise<void> {
+    this.isCreatingBudget.set(false);
+    await this.loadBudgets();
+  }
+
+  public async changeMonth(direction: -1 | 1): Promise<void> {
+    if (this.isLoadingBudgets()) {
+      return;
+    }
+
+    const [year, month] = this.selectedMonth().split('-').map(Number);
+    const nextDate = new Date(year, month - 1 + direction, 1);
+    const nextYear = nextDate.getFullYear();
+    const nextMonth = String(nextDate.getMonth() + 1).padStart(2, '0');
+
+    this.selectedMonth.set(`${nextYear}-${nextMonth}-01`);
+    await this.loadBudgets();
+  }
+
+}
+
+
+
+
+
+
+

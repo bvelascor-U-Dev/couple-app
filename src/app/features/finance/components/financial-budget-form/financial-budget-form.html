@@ -1,0 +1,177 @@
+<section class="mx-auto w-full max-w-xl">
+  <header class="mb-5">
+    <p class="text-xs font-semibold uppercase tracking-wide text-primary">Tus límites de gasto</p>
+    <h2 class="mt-1 text-xl font-bold text-base-content sm:text-2xl">Crear presupuesto</h2>
+    <p class="mt-2 text-sm text-base-content/65">
+      Define un límite que se evaluará cada mes mientras esté activo.
+    </p>
+  </header>
+
+  <form
+    class="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6"
+    [formGroup]="budgetForm"
+    (ngSubmit)="onSave()"
+    novalidate
+    [attr.aria-busy]="isSaving()"
+  >
+    @if (errorCreateBudgetMessage(); as message) {
+      <div
+        class="mb-5 rounded-xl border border-error/25 bg-error/10 px-4 py-3 text-sm text-error"
+        role="alert"
+      >
+        {{ message }}
+      </div>
+    }
+
+    <fieldset class="min-w-0 space-y-5" [disabled]="isSaving()">
+      <legend class="sr-only">Configuración del presupuesto</legend>
+      <div>
+        <label for="budget-amount" class="mb-2 block text-sm font-semibold text-base-content">
+          Monto del presupuesto <span class="text-error" aria-hidden="true">*</span>
+        </label>
+        <app-currency-amount-input
+          inputId="budget-amount"
+          currencyCode="COP"
+          locale="es-CO"
+          placeholder="Ej. 1.000.000"
+          formControlName="amount"
+        />
+        @if (budgetForm.controls.amount.touched && budgetForm.controls.amount.invalid) {
+          <p class="mt-2 text-xs text-error" role="alert">Ingresa un monto mayor que cero.</p>
+        }
+      </div>
+
+      <fieldset class="min-w-0">
+        <legend class="mb-2 text-sm font-semibold text-base-content">
+          Presupuesto para <span class="text-error" aria-hidden="true">*</span>
+        </legend>
+        <div class="grid grid-cols-2 gap-2">
+          <label
+            class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-base-300 px-3 py-2 text-sm text-base-content/70 transition-colors has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary focus-within:ring-2 focus-within:ring-primary/30"
+          >
+            <input class="sr-only" type="radio" formControlName="scope" value="personal" />
+            <svg
+              class="size-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8" r="3" />
+              <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+            </svg>
+            Personal
+          </label>
+          <label
+            class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-base-300 px-3 py-2 text-sm text-base-content/70 transition-colors has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary focus-within:ring-2 focus-within:ring-primary/30"
+          >
+            <input class="sr-only" type="radio" formControlName="scope" value="shared" />
+            <svg
+              class="size-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="9" cy="8" r="3" />
+              <path d="M3 21v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M21 21v-2a6 6 0 0 0-4-5.65" />
+            </svg>
+            Compartido
+          </label>
+        </div>
+        <p class="mt-2 text-xs leading-relaxed text-base-content/60">
+          Personal: solo tus gastos y visible para ti. Compartido: gastos de ambos y visible para la
+          pareja.
+        </p>
+      </fieldset>
+
+      <div>
+        <label for="budget-category" class="mb-2 block text-sm font-semibold text-base-content"
+          >Categoría <span class="font-normal text-base-content/55">(opcional)</span></label
+        >
+        <select
+          id="budget-category"
+          class="select w-full rounded-xl border-base-300 bg-base-100 text-sm focus:border-primary"
+          formControlName="categoryId"
+        >
+          <option [ngValue]="null">Todas las categorías</option>
+          @for (category of categories(); track category.id) {
+            <option [ngValue]="category.id">{{ category.name }}</option>
+          }
+        </select>
+        @if (isLoadingCategories()) {
+          <p class="mt-2 flex items-center gap-2 text-xs text-base-content/60" role="status">
+            <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>Cargando
+            categorías...
+          </p>
+        }
+      </div>
+
+      <div>
+        <label for="budget-expense-scope" class="mb-2 block text-sm font-semibold text-base-content"
+          >Qué gastos contar</label
+        >
+        <select
+          id="budget-expense-scope"
+          class="select w-full rounded-xl border-base-300 bg-base-100 text-sm focus:border-primary"
+          formControlName="expenseScopeFilter"
+        >
+          <option [ngValue]="null">Todo tipo de gastos</option>
+          <option value="personal">Solo gastos marcados como personales</option>
+          <option value="shared">Solo gastos marcados como compartidos</option>
+        </select>
+        <p class="mt-2 text-xs leading-relaxed text-base-content/60">
+          Filtra por la clasificación del movimiento; no cambia a quién pertenece el presupuesto.
+        </p>
+      </div>
+
+      <div class="divide-y divide-base-300">
+        <label class="flex cursor-pointer items-center justify-between gap-4 py-4">
+          <span
+            ><span class="block text-sm font-semibold text-base-content">Solo gastos hormiga</span
+            ><span class="mt-1 block text-xs leading-relaxed text-base-content/60"
+              >Cuenta únicamente los gastos marcados como hormiga.</span
+            ></span
+          >
+          <input
+            class="toggle toggle-sm shrink-0 border-warning/40 checked:border-warning checked:bg-warning"
+            type="checkbox"
+            formControlName="onlySmallExpenses"
+          />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between gap-4 py-4">
+          <span
+            ><span class="block text-sm font-semibold text-base-content">Activo</span
+            ><span class="mt-1 block text-xs leading-relaxed text-base-content/60"
+              >Se evaluará cada mes hasta que lo desactives.</span
+            ></span
+          >
+          <input
+            class="toggle toggle-sm toggle-primary shrink-0"
+            type="checkbox"
+            formControlName="isActive"
+          />
+        </label>
+      </div>
+
+      <button
+        class="btn btn-primary w-full rounded-xl"
+        type="submit"
+        [disabled]="isSaving() || isLoadingCategories()"
+      >
+        @if (isSaving()) {
+          <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>Guardando
+          presupuesto...
+        } @else {
+          Guardar presupuesto
+        }
+      </button>
+    </fieldset>
+  </form>
+</section>
