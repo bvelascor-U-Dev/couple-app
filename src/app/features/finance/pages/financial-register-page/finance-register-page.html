@@ -1,1 +1,33 @@
-<app-financial-transaction-form />
+<section class="min-h-full bg-[#FAFAFB] px-4 py-8 sm:px-6 lg:px-8">
+  <div class="mx-auto max-w-3xl">
+    <header class="mb-6">
+      <p class="text-sm font-semibold text-[#7c3b70]">Finanzas</p>
+      <h1 class="mt-1 text-3xl font-bold tracking-tight text-[#1E293B]">Registrar movimiento</h1>
+      <p class="mt-2 text-[#64748B]">Añade tus ingresos, gastos y aportes de ahorro.</p>
+    </header>
+
+    <fieldset class="rounded-2xl border border-base-300 bg-white p-5 shadow-sm sm:p-7">
+      <legend class="sr-only">Tipo de movimiento</legend>
+      <p class="mb-3 text-sm font-semibold text-base-content" aria-hidden="true">Tipo de movimiento</p>
+      <div class="grid grid-cols-3 gap-2 sm:gap-3">
+        <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-base-300 px-2 py-3 text-sm font-semibold has-checked:border-[#FF6B6B] has-checked:bg-[#FFF1F2] has-checked:text-[#B64343]">
+          <input class="radio radio-sm border-[#FF6B6B] checked:bg-[#FF6B6B]" type="radio" name="movementType" value="expense" [checked]="selectedType() === 'expense'" (change)="selectedType.set('expense')" /> Gasto
+        </label>
+        <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-base-300 px-2 py-3 text-sm font-semibold has-checked:border-[#0F766E] has-checked:bg-[#ECFDF5] has-checked:text-[#0F766E]">
+          <input class="radio radio-sm border-[#0F766E] checked:bg-[#0F766E]" type="radio" name="movementType" value="income" [checked]="selectedType() === 'income'" (change)="selectedType.set('income')" /> Ingreso
+        </label>
+        <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-base-300 px-2 py-3 text-sm font-semibold has-checked:border-[#CCD0E8] has-checked:bg-[#E6E8F4] has-checked:text-[#424E9E]">
+          <input class="radio radio-sm border-[#424E9E] checked:bg-[#424E9E]" type="radio" name="movementType" value="saving" [checked]="selectedType() === 'saving'" (change)="selectedType.set('saving')" /> Ahorro
+        </label>
+      </div>
+    </fieldset>
+
+    @if (selectedType(); as type) {
+      @if (type === 'saving') {
+        <div class="mt-4"><app-savings-contribution-form /></div>
+      } @else {
+        <app-financial-transaction-form [registrationType]="type" />
+      }
+    }
+  </div>
+</section>

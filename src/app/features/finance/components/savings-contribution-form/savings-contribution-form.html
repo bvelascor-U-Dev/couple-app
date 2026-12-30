@@ -1,0 +1,53 @@
+<form [formGroup]="savingsContributionForm" (ngSubmit)="onSave()" class="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-8">
+  <div class="space-y-5">
+    <div>
+      <label for="savings-goal" class="mb-2 block text-sm font-semibold">Meta de ahorro</label>
+      @if (isLoadingGoals()) {
+        <p class="text-sm text-base-content/60" role="status">Cargando metas...</p>
+      } @else if (loadErrorMessage(); as error) {
+        <div class="alert alert-error text-sm" role="alert"><span>{{ error }}</span><button class="btn btn-sm" type="button" (click)="loadGoals()">Reintentar</button></div>
+      } @else if (goals().length === 0) {
+        <p class="rounded-xl border border-[#CCD0E8] bg-[#E6E8F4] p-4 text-sm text-[#424E9E]">Aún no tienes metas activas disponibles para aportar.</p>
+      } @else {
+        <select id="savings-goal" formControlName="goalId" class="select select-bordered w-full">
+          <option value="">Selecciona una meta de ahorro</option>
+          @for (goal of goals(); track goal.id) {
+            <option [value]="goal.id">{{ goal.name }} · {{ goal.scope === 'shared' ? 'Compartida' : 'Personal' }}</option>
+          }
+        </select>
+        @if (savingsContributionForm.controls.goalId.touched && savingsContributionForm.controls.goalId.invalid) {
+          <p class="mt-1 text-sm text-error">Selecciona una meta.</p>
+        }
+      }
+    </div>
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div>
+        <label for="savings-amount" class="mb-2 block text-sm font-semibold">Monto</label>
+        <app-currency-amount-input inputId="savings-amount" formControlName="amount" />
+        @if (savingsContributionForm.controls.amount.touched && savingsContributionForm.controls.amount.invalid) {
+          <p class="mt-1 text-sm text-error">Ingresa un monto mayor que cero.</p>
+        }
+      </div>
+      <div>
+        <label for="savings-date" class="mb-2 block text-sm font-semibold">Fecha del aporte</label>
+        <input id="savings-date" class="input input-bordered w-full" type="date" formControlName="effectiveDate" />
+        @if (savingsContributionForm.controls.effectiveDate.touched && savingsContributionForm.controls.effectiveDate.invalid) {
+          <p class="mt-1 text-sm text-error">Selecciona una fecha.</p>
+        }
+      </div>
+    </div>
+    <div>
+      <label for="savings-concept" class="mb-2 block text-sm font-semibold">Concepto <span class="font-normal text-base-content/60">(opcional)</span></label>
+      <textarea id="savings-concept" class="textarea textarea-bordered w-full" rows="3" maxlength="180" formControlName="concept" placeholder="Por ejemplo: vacaciones o fondo de emergencia"></textarea>
+      @if (savingsContributionForm.controls.concept.touched && savingsContributionForm.controls.concept.invalid) {
+        <p class="mt-1 text-sm text-error">El concepto no puede superar los 180 caracteres.</p>
+      }
+    </div>
+    <p class="rounded-xl border border-[#CCD0E8] bg-[#E6E8F4] px-4 py-3 text-sm text-[#424E9E]">El aporte se registra a tu nombre.</p>
+    @if (saveErrorMessage(); as error) { <p class="text-sm text-error" role="alert">{{ error }}</p> }
+    @if (successMessage(); as message) { <p class="text-sm text-success" role="status">{{ message }}</p> }
+    <button class="btn btn-primary w-full" type="submit" [disabled]="isSaving() || isLoadingGoals() || !!loadErrorMessage() || goals().length === 0">
+      @if (isSaving()) { Guardando... } @else { Guardar aporte }
+    </button>
+  </div>
+</form>
