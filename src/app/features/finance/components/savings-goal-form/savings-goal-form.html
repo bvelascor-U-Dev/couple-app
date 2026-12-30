@@ -44,6 +44,34 @@
         />
       </div>
     </div>
+    @if (!isEditing()) {
+      <section
+        class="rounded-xl border border-[#CCD0E8] bg-[#E6E8F4]/40 p-4"
+        aria-labelledby="goal-opening-heading"
+      >
+        <h3 id="goal-opening-heading" class="text-sm font-semibold text-[#424E9E]">
+          ¿Ya tienes dinero ahorrado para esta meta?
+        </h3>
+        <p id="goal-opening-help" class="mt-1 text-xs text-base-content/65">
+          Registra el dinero que ya tenías. Se suma a tu meta sin descontarse del balance del mes.
+        </p>
+        <div class="mt-3 sm:max-w-xs">
+          <label for="goal-opening-amount" class="mb-2 block text-sm font-semibold">
+            Saldo inicial <span class="font-normal text-base-content/60">(opcional)</span>
+          </label>
+          <app-currency-amount-input
+            inputId="goal-opening-amount"
+            formControlName="openingAmount"
+          />
+          @if (goalForm.controls.openingAmount.touched && goalForm.controls.openingAmount.invalid) {
+            <p class="mt-1 text-sm text-error" role="alert">
+              Ingresa un saldo válido, igual o mayor que cero.
+            </p>
+          }
+        </div>
+        <p class="mt-2 text-xs text-base-content/60">El saldo inicial queda registrado a tu nombre.</p>
+      </section>
+    }
     <fieldset>
       <legend class="text-sm font-semibold">Alcance</legend>
       <p class="mt-1 text-xs text-base-content/60">

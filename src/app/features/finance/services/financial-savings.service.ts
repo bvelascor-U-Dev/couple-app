@@ -134,32 +134,43 @@ export class FinancialSavingsService {
     return rows.map(row => this.mapSavingsGoalRowToModel(row));
   }
 
-  public async createSavingsGoal(goalInput: SavingsGoalsInput): Promise<SavingsGoal> {
+  public async createSavingsGoal(
+    goalInput: SavingsGoalsInput,
+  ): Promise<SavingsGoal> {
     this.authService.requireAuthenticatedUserId();
 
-    if(goalInput.targetAmount <= 0 || goalInput.targetAmount === null || goalInput.targetAmount === undefined) {
-      throw new Error('Target amount must be a positive number.');
+    const name = goalInput.name.trim();
+    const openingAmount = goalInput.openingAmount ?? 0;
+
+    if (!name) {
+      throw new Error('A savings goal name is required.');
     }
 
-    if (!goalInput.name.trim()) {
-        throw new Error('A savings goal name is required.');
+    if (
+      !Number.isFinite(goalInput.targetAmount) ||
+      goalInput.targetAmount <= 0
+    ) {
+      throw new Error('Target amount must be a positive finite number.');
     }
 
-    if (!Number.isFinite(goalInput.targetAmount) || goalInput.targetAmount <= 0) {
-        throw new Error('Target amount must be a positive finite number.');
+    if (!Number.isFinite(openingAmount) || openingAmount < 0) {
+      throw new Error('Opening amount must be a non-negative finite number.');
+    }
+
+    if (goalInput.status !== 'active') {
+      throw new Error('A new savings goal must start as active.');
     }
 
     const { data, error } = await this.supabase
-      .from('savings_goals')
-      .insert({
-        name: goalInput.name,
-        scope: goalInput.scope ?? 'personal', 
-        visibility: goalInput.visibility,
-        target_amount: goalInput.targetAmount,
-        target_date: goalInput.targetDate,
-        status: goalInput.status
+      .rpc('create_savings_goal', {
+        p_name: name,
+        p_scope: goalInput.scope,
+        p_target_amount: goalInput.targetAmount,
+        p_visibility: goalInput.visibility,
+        p_target_date: goalInput.targetDate,
+        p_opening_amount: openingAmount,
+        p_opening_date: goalInput.openingDate || undefined,
       })
-      .select('*')
       .single();
 
     if (error) {

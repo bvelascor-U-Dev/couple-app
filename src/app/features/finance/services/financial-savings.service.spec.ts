@@ -45,4 +45,51 @@ describe('FinancialSavingsService', () => {
     rpc.mockResolvedValue({ data: [{ goal_id: 'g' }], error: null });
     await expect(service.getSavingsGoalProgress('s')).rejects.toThrow('SAVINGS_PROGRESS_MIGRATION_REQUIRED');
   });
+
+  it('creates goals and opening balances through one RPC with optional defaults', async () => {
+    response = { data: {
+      id: 'g', couple_space_id: 's', created_by: 'u', name: 'Viaje',
+      scope: 'personal', visibility: 'private', target_amount: 10000000,
+      currency_code: 'COP', target_date: null, status: 'active',
+      created_at: 't', updated_at: 't',
+    }, error: null };
+    rpc.mockReturnValue(query);
+
+    await expect(service.createSavingsGoal({
+      name: ' Viaje ', scope: 'personal', visibility: 'private',
+      targetAmount: 10000000, targetDate: null, status: 'active',
+      openingAmount: 5000000, openingDate: '2026-12-01',
+    })).resolves.toMatchObject({ id: 'g', targetAmount: '10000000', createdBy: 'u' });
+
+    expect(rpc).toHaveBeenCalledWith('create_savings_goal', {
+      p_name: 'Viaje', p_scope: 'personal', p_visibility: 'private',
+      p_target_amount: 10000000, p_target_date: null,
+      p_opening_amount: 5000000, p_opening_date: '2026-12-01',
+    });
+    expect(from).not.toHaveBeenCalled();
+
+    await service.createSavingsGoal({
+      name: 'Viaje', scope: 'personal', visibility: 'private',
+      targetAmount: 10000000, targetDate: null, status: 'active',
+    });
+    expect(rpc).toHaveBeenLastCalledWith('create_savings_goal', expect.objectContaining({
+      p_opening_amount: 0, p_opening_date: undefined,
+    }));
+
+    response = { data: null, error: new Error('opening balance failed') };
+    await expect(service.createSavingsGoal({
+      name: 'Viaje', scope: 'personal', visibility: 'private',
+      targetAmount: 1000, targetDate: null, status: 'active', openingAmount: 100,
+    })).rejects.toThrow('opening balance failed');
+  });
+
+  it('rejects invalid opening amounts before calling the creation RPC', async () => {
+    for (const openingAmount of [-1, NaN, Infinity]) {
+      await expect(service.createSavingsGoal({
+        name: 'Viaje', scope: 'personal', visibility: 'private',
+        targetAmount: 1000, targetDate: null, status: 'active', openingAmount,
+      })).rejects.toThrow('Opening amount must be a non-negative finite number.');
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
 });
