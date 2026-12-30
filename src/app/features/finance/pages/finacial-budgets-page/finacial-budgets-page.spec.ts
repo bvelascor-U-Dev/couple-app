@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
 import { FinancialBudgetService } from '../../services/financial-budget.service';
 import { FinancialCategoryService } from '../../services/financial-category.service';
-import type { FinancialBudget } from '../../models/financial-budget.model';
+import type { FinancialBudget } from '../../models/budgets/financial-budget.model';
 import { FinacialBudgetsPage } from './finacial-budgets-page';
 
 registerLocaleData(localeEs, 'es-CO');

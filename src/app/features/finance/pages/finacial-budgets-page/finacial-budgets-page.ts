@@ -3,8 +3,8 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { FinancialBudgetForm } from '../../components/financial-budget-form/financial-budget-form';
 import { FinancialBudgetService } from '../../services/financial-budget.service';
 import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
-import { FinancialBudget } from '../../models/financial-budget.model';
-import { FinancialBudgetProgress } from '../../models/financial-budget-progress.model';
+import { FinancialBudget } from '../../models/budgets/financial-budget.model';
+import { FinancialBudgetProgress } from '../../models/budgets/financial-budget-progress.model';
 
 @Component({
   selector: 'app-finacial-budgets-page',

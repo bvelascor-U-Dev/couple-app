@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FinancialCategory } from '../../models/financial-category.model';
-import { FinancialFilterSelection } from '../../models/financial-filter-selection.model';
+import { FinancialCategory } from '../../models/categories/financial-category.model';
+import { FinancialFilterSelection } from '../../models/activity/financial-filter-selection.model';
 import { FinancialFiltersComponent } from './financial-filters.component';
 
 describe('FinancialFiltersComponent', () => {

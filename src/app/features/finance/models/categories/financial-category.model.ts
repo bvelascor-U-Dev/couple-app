@@ -1,4 +1,4 @@
-import { TransactionType } from './financial-transaction.model';
+import { TransactionType } from '../transactions/financial-transaction.model';
 
 export interface FinancialCategory {
   id: string;

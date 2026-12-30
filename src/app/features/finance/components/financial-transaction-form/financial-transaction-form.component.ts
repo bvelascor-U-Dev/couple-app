@@ -2,6 +2,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   OnInit,
@@ -12,21 +13,21 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { FinancialService } from '../../services/financial.service';
 import { FinancialCategoryService } from '../../services/financial-category.service';
 import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';
-import { FinancialCategory } from '../../models/financial-category.model';
-import { FinancialSubcategory } from '../../models/financial-subcategory.model';
+import { FinancialCategory } from '../../models/categories/financial-category.model';
+import { FinancialSubcategory } from '../../models/categories/financial-subcategory.model';
 import {
   TransactionType,
   ExpenseScope,
   FinancialTransaction,
-} from '../../models/financial-transaction.model';
+} from '../../models/transactions/financial-transaction.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FinancialTransactionInput } from '../../models/financial-transaction.input';
+import { FinancialTransactionInput } from '../../models/transactions/financial-transaction.input';
 import { CurrencyAmountInputComponent } from '../currency-amount-input/currency-amount-input.component';
 import {
   RecurrenceFrequencyUnit,
   RecurringTransactionInput,
-} from '../../models/recurring-transaction.input';
-import { RecurrenceSchedule } from '../../models/recurrence-schedule.model';
+} from '../../models/recurrence/recurring-transaction.input';
+import { RecurrenceSchedule } from '../../models/recurrence/recurrence-schedule.model';
 
 @Component({
   selector: 'app-financial-transaction-form',
@@ -51,6 +52,7 @@ export class FinancialTransactionFormComponent implements OnInit {
   public readonly saveErrorMessage = signal<string | null>(null);
   public readonly successMessage = signal<string | null>(null);
   public readonly transactionToEdit = input<FinancialTransaction | null>(null);
+  public readonly registrationType = input<TransactionType | null>(null);
   public readonly recurrenceScheduleToEdit = input<RecurrenceSchedule | null>(null);
   public readonly recurrenceOccurrenceIdToEdit = input<string | null>(null);
   public readonly isEditing = computed(() => this.transactionToEdit() !== null);
@@ -110,6 +112,15 @@ export class FinancialTransactionFormComponent implements OnInit {
     }),
   });
 
+  constructor() {
+    effect(() => {
+      const type = this.registrationType();
+      if (type && !this.isEditing() && this.transactionForm.controls.transactionType.value !== type) {
+        this.transactionForm.controls.transactionType.setValue(type);
+      }
+    });
+  }
+
   public ngOnInit(): void {
     this.transactionForm.controls.isRecurring.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -155,6 +166,9 @@ export class FinancialTransactionFormComponent implements OnInit {
     if (transactionToEdit) {
       void this.populateFormForEditing();
       return;
+    }
+    if (this.registrationType()) {
+      this.transactionForm.controls.transactionType.setValue(this.registrationType()!, { emitEvent: false });
     }
     void this.loadCategories(this.transactionForm.controls.transactionType.value);
   }

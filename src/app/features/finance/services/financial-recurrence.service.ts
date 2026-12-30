@@ -4,8 +4,8 @@ import { AuthService } from '../../auth/services/auth.service';
 import {
   RecurrenceFrequencyUnit,
   RecurringTransactionInput,
-} from '../models/recurring-transaction.input';
-import { RecurrenceSchedule } from '../models/recurrence-schedule.model';
+} from '../models/recurrence/recurring-transaction.input';
+import { RecurrenceSchedule } from '../models/recurrence/recurrence-schedule.model';
 
 interface RecurrenceScheduleRow {
   id: string;

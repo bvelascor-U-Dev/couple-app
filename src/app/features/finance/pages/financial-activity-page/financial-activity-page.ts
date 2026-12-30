@@ -13,17 +13,18 @@ import { FinancialRecurrenceService } from '../../services/financial-recurrence.
 import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { CoupleSpaceOverview } from '../../../couple-space/models/couple-space-overview.model';
-import { FinancialActivityItem } from '../../models/financial-activity-item.model';
-import { FinancialActivityQuery } from '../../models/financial-activity-query.model';
+import { FinancialActivityItem, FinancialTransactionActivity, SavingsContributionActivity } from '../../models/activity/financial-activity-item.model';
+import { FinancialActivityQuery } from '../../models/activity/financial-activity-query.model';
 import { CurrencyPipe } from '@angular/common';
-import { FinancialActivitySummary } from '../../models/financial-activity-summary.model';
-import { FinancialActivityFilters } from '../../models/financial-activity-filters.model';
-import { FinancialCategory } from '../../models/financial-category.model';
-import { FinancialFilterSelection } from '../../models/financial-filter-selection.model';
+import { FinancialActivitySummary } from '../../models/activity/financial-activity-summary.model';
+import { FinancialActivityFilters } from '../../models/activity/financial-activity-filters.model';
+import { FinancialCategory } from '../../models/categories/financial-category.model';
+import { FinancialFilterSelection } from '../../models/activity/financial-filter-selection.model';
 import { FinancialFiltersComponent } from '../../components/financial-filters/financial-filters.component';
-import { FinancialTransaction } from '../../models/financial-transaction.model';
+import { FinancialTransaction } from '../../models/transactions/financial-transaction.model';
 import { FinancialTransactionFormComponent } from '../../components/financial-transaction-form/financial-transaction-form.component';
-import { RecurrenceSchedule } from '../../models/recurrence-schedule.model';
+import { RecurrenceSchedule } from '../../models/recurrence/recurrence-schedule.model';
+import { FinancialSavingsService } from '../../services/financial-savings.service';
 
 @Component({
   selector: 'app-financial-activity-page',
@@ -39,6 +40,7 @@ export class FinancialActivityPage implements OnInit {
   private readonly financialRecurrenceService = inject(FinancialRecurrenceService);
   private readonly coupleSpaceService = inject(CoupleSpaceService);
   private readonly authService = inject(AuthService);
+  private readonly financialSavingsService = inject(FinancialSavingsService);
   readonly activityItems = signal<FinancialActivityItem[]>([]);
   readonly activitySummary = signal<FinancialActivitySummary | null>(null);
   readonly coupleSpaceOverview = signal<CoupleSpaceOverview | null>(null);
@@ -55,19 +57,21 @@ export class FinancialActivityPage implements OnInit {
   readonly isLoadingCategories = signal(false);
   readonly categoryErrorMessage = signal<string | null>(null);
   readonly selectedTransactionForEditing = signal<FinancialTransaction | null>(null);
-  readonly selectedTransactionForDeletion = signal<FinancialActivityItem | null>(null);
+  readonly selectedTransactionForDeletion = signal<FinancialTransactionActivity | null>(null);
   readonly deleteErrorMessage = signal<string | null>(null);
   readonly isDeleting = signal<boolean>(false);
   readonly actionSuccessMessage = signal<string | null>(null);
-  readonly selectedRecurrenceTransactionForStopping = signal<FinancialActivityItem | null>(null);
-  readonly selectedRecurrenceTransactionForEditing = signal<FinancialActivityItem | null>(null);
+  readonly selectedRecurrenceTransactionForStopping = signal<FinancialTransactionActivity | null>(null);
+  readonly selectedRecurrenceTransactionForEditing = signal<FinancialTransactionActivity | null>(null);
   readonly isStoppingRecurrence = signal(false);
   readonly stopRecurrenceErrorMessage = signal<string | null>(null);
   readonly recurrenceScheduleForEditing = signal<RecurrenceSchedule | null>(null);
   readonly editRecurrenceErrorMessage = signal<string | null>(null);
   readonly recurrenceClosedMessage = signal<string | null>(null);
   readonly isCheckingRecurrence = signal(false);
-
+  readonly selectedContributionForDeletion = signal<SavingsContributionActivity | null>(null);
+  readonly isDeletingContribution = signal(false);
+  readonly deleteContributionErrorMessage = signal<string | null>(null);
   private actionSuccessMessageTimeout: ReturnType<typeof setTimeout> | null = null;
 
   public async ngOnInit(): Promise<void> {
@@ -212,13 +216,21 @@ export class FinancialActivityPage implements OnInit {
   }
 
   private async loadCategories(): Promise<void> {
+    const transactionType = this.selectedFilters().transactionType;
+
+    if (transactionType === 'saving') {
+      this.categories.set([]);
+      this.categoryErrorMessage.set(null);
+      this.isLoadingCategories.set(false);
+      return;
+    }
+
     this.isLoadingCategories.set(true);
     this.categoryErrorMessage.set(null);
 
     try {
-      const categories = await this.financialCategoryService.getCategories(
-        this.selectedFilters().transactionType,
-      );
+      const categories =
+        await this.financialCategoryService.getCategories(transactionType);
 
       this.categories.set(categories);
     } catch {
@@ -248,7 +260,7 @@ export class FinancialActivityPage implements OnInit {
     return transaction.createdBy === this.currentUserId();
   }
 
-  public onEditTransaction(transaction: FinancialActivityItem): void {
+  public onEditTransaction(transaction: FinancialTransactionActivity): void {
     if (!this.canManageTransaction(transaction)) {
       return;
     }
@@ -266,7 +278,7 @@ export class FinancialActivityPage implements OnInit {
     this.showActionSuccessMessage('El movimiento se actualizó correctamente.');
   }
 
-  public onRequestDelete(transaction: FinancialActivityItem): void {
+  public onRequestDelete(transaction: FinancialTransactionActivity): void {
     if (!this.canManageTransaction(transaction)) {
       return;
     }
@@ -332,7 +344,7 @@ export class FinancialActivityPage implements OnInit {
     });
   }
 
-  public async onRequestStopRecurrence(transaction: FinancialActivityItem): Promise<void> {
+  public async onRequestStopRecurrence(transaction: FinancialTransactionActivity): Promise<void> {
     const schedule = await this.loadActiveRecurrence(transaction);
     if (schedule) {
       this.stopRecurrenceErrorMessage.set(null);
@@ -375,7 +387,7 @@ export class FinancialActivityPage implements OnInit {
     }
   }
 
-  public async onRequestEditRecurrence(transaction: FinancialActivityItem): Promise<void> {
+  public async onRequestEditRecurrence(transaction: FinancialTransactionActivity): Promise<void> {
     if (this.isCheckingRecurrence()) {
       return;
     }
@@ -389,7 +401,7 @@ export class FinancialActivityPage implements OnInit {
   }
 
   private async loadActiveRecurrence(
-    transaction: FinancialActivityItem,
+    transaction: FinancialTransactionActivity,
   ): Promise<RecurrenceSchedule | null> {
     if (
       this.isCheckingRecurrence() ||
@@ -432,5 +444,52 @@ export class FinancialActivityPage implements OnInit {
     this.onCloseEditRecurrence();
     await this.loadActivity();
     this.showActionSuccessMessage('La recurrencia se actualizó correctamente.');
+  }
+
+  public onRequestDeleteContribution(
+    contribution: SavingsContributionActivity,
+  ): void {
+    if (!this.canManageTransaction(contribution)) {
+      return;
+    }
+
+    this.deleteContributionErrorMessage.set(null);
+    this.selectedContributionForDeletion.set(contribution);
+  }
+
+  public onCloseDeleteContribution(): void {
+    if (this.isDeletingContribution()) {
+      return;
+    }
+
+    this.selectedContributionForDeletion.set(null);
+    this.deleteContributionErrorMessage.set(null);
+  }
+
+  public async confirmDeleteContribution(): Promise<void> {
+    const contribution = this.selectedContributionForDeletion();
+
+    if (!contribution || this.isDeletingContribution()) {
+      return;
+    }
+
+    this.isDeletingContribution.set(true);
+    this.deleteContributionErrorMessage.set(null);
+
+    try {
+      await this.financialSavingsService.deleteSavingsContribution(
+        contribution.id,
+      );
+
+      this.selectedContributionForDeletion.set(null);
+      await this.loadActivity();
+      this.showActionSuccessMessage('El aporte se eliminó correctamente.');
+    } catch {
+      this.deleteContributionErrorMessage.set(
+        'No fue posible eliminar el aporte. Inténtalo nuevamente.',
+      );
+    } finally {
+      this.isDeletingContribution.set(false);
+    }
   }
 }

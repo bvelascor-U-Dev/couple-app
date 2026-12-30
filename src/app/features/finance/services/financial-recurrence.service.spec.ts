@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../../../core/supabase/supabase.provider';
 import { AuthService } from '../../auth/services/auth.service';
-import { RecurringTransactionInput } from '../models/recurring-transaction.input';
+import { RecurringTransactionInput } from '../models/recurrence/recurring-transaction.input';
 import { FinancialRecurrenceService } from './financial-recurrence.service';
 
 describe('FinancialRecurrenceService', () => {
