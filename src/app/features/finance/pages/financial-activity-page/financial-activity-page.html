@@ -68,7 +68,7 @@
       </p>
     </div>
   } @else {
-    <section class="grid gap-3 lg:grid-cols-3" aria-label="Resumen del período">
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen del período">
       <article
         class="flex min-w-0 items-center gap-3 rounded-xl border border-success/15 bg-success/10 p-4 sm:gap-4 sm:rounded-2xl sm:p-5"
       >
@@ -138,6 +138,31 @@
       </article>
 
       <article
+        class="flex min-w-0 items-center gap-3 rounded-xl border border-[#CCD0E8] bg-[#E6E8F4] p-4 sm:gap-4 sm:rounded-2xl sm:p-5"
+      >
+        <span
+          class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#D7DAEF] text-[#424E9E] sm:size-11 sm:rounded-2xl"
+          aria-hidden="true"
+        >
+          <svg class="size-5 sm:size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z" />
+            <path d="M16 10h.01" /><path d="M2 8v1a2 2 0 0 0 2 2h1" />
+          </svg>
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-base-content/65 sm:text-sm">Ahorros</p>
+          @if (activitySummary(); as summary) {
+            <p class="text-lg font-bold tabular-nums text-[#424E9E] sm:text-xl xl:text-2xl">
+              <span>$</span>
+              {{ summary.savingsTotal | currency: 'COP' : '' : '1.0-0' : 'es-CO' }}
+            </p>
+          } @else {
+            <div class="mt-1 h-6 w-28 animate-pulse rounded bg-[#D7DAEF] sm:h-7 sm:w-32"></div>
+          }
+        </div>
+      </article>
+
+      <article
         class="flex min-w-0 items-center gap-3 rounded-xl border border-primary/15 bg-primary/8 p-4 sm:gap-4 sm:rounded-2xl sm:p-5"
       >
         <span
@@ -153,8 +178,8 @@
             stroke-linecap="round"
             stroke-linejoin="round"
           >
-            <path d="M12 3v18" />
-            <path d="M8 7h6a2.5 2.5 0 0 1 0 5h-4a2.5 2.5 0 0 0 0 5h6" />
+            <path d="M12 2v20" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
           </svg>
         </span>
 
@@ -252,7 +277,8 @@
           </div>
         } @else {
           <div class="divide-y divide-base-300 border-y border-base-300">
-            @for (item of activityItems(); track item.id) {
+            @for (item of activityItems(); track item.entryType + '-' + item.id) {
+              @if (item.entryType === 'transaction') {
               <article class="flex items-center gap-3 px-1 py-5 transition-colors sm:px-2">
                 <span
                   class="flex size-12 shrink-0 items-center justify-center rounded-2xl"
@@ -486,6 +512,57 @@
                   }
                 </div>
               </article>
+              } @else {
+                <article class="flex items-center gap-3 px-1 py-5 transition-colors sm:px-2">
+                  <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#D7DAEF] text-[#424E9E]" aria-hidden="true">
+                    <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z" />
+                      <path d="M16 10h.01" /><path d="M2 8v1a2 2 0 0 0 2 2h1" />
+                    </svg>
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="text-sm font-bold text-base-content/70">{{ item.goalName }}</p>
+                      <span class="badge badge-sm border-[#CCD0E8] bg-[#E6E8F4] font-medium text-[#424E9E]">Ahorro</span>
+                      @if (item.goalScope === 'shared') {
+                        <span class="badge badge-sm border-primary/20 bg-primary/8 font-medium text-primary">Compartido</span>
+                      }
+                      @if (item.recurrenceOccurrenceId !== null) {
+                        <span class="badge badge-sm border-base-content/15 bg-base-200 text-base-content/70">Periódico</span>
+                      }
+                    </div>
+                    @if (item.concept; as concept) {
+                      <p class="mt-1 truncate text-sm text-base-content/60"><span class="font-medium text-base-content/70">Concepto:</span> {{ concept }}</p>
+                    }
+                    <p class="mt-1 text-xs text-base-content/55">{{ formatEffectiveDate(item.effectiveDate) }} · {{ getMemberDisplayName(item.createdBy) }}</p>
+                  </div>
+                  <p class="ml-auto shrink-0 text-right text-lg font-bold text-[#424E9E]">-{{ item.amount | currency: item.currencyCode : 'symbol-narrow' : '1.0-0' : 'es-CO' }}</p>
+                  @if (canManageTransaction(item)) {
+                    <details #contributionActions data-transaction-actions class="dropdown dropdown-end shrink-0">
+                      <summary class="btn btn-ghost btn-sm btn-square list-none rounded-xl text-base-content/60 hover:bg-primary/10 hover:text-primary [&::-webkit-details-marker]:hidden" aria-label="Acciones para este aporte">
+                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" />
+                        </svg>
+                      </summary>
+                      <ul class="menu dropdown-content z-20 mt-2 w-52 rounded-xl border border-base-300 bg-base-100 p-2 shadow-xl">
+                        <li><button type="button" (click)="onEditContribution(item); contributionActions.open = false"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>Editar aporte</button></li>
+                        @if (item.recurrenceOccurrenceId !== null) {
+                          <li><button type="button" [disabled]="isCheckingRecurrence()" (click)="requestSavingsRecurrence(item, 'edit'); contributionActions.open = false">Editar recurrencia</button></li>
+                          <li><button type="button" class="text-primary" [disabled]="isCheckingRecurrence()" (click)="requestSavingsRecurrence(item, 'stop'); contributionActions.open = false">Detener recurrencia</button></li>
+                        }
+                        <li>
+                          <button class="text-error hover:bg-error/10" type="button" (click)="onRequestDeleteContribution(item); contributionActions.open = false">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v5" /><path d="M14 11v5" />
+                            </svg>
+                            Eliminar aporte
+                          </button>
+                        </li>
+                      </ul>
+                    </details>
+                  }
+                </article>
+              }
             }
           </div>
         }
@@ -632,6 +709,54 @@
       >
         Cerrar
       </button>
+    </div>
+  }
+  @if (selectedContributionForEditing(); as contribution) {
+    <div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="edit-contribution-title">
+      <div class="modal-box max-w-3xl p-6">
+        <h2 id="edit-contribution-title" class="mb-4 text-xl font-bold">{{ savingsRecurrenceForEditing() ? 'Editar recurrencia' : 'Editar aporte' }}</h2>
+        @if (savingsRecurrenceForEditing()) { <p class="mb-4 text-sm text-base-content/70">Los cambios reemplazarán este aporte y los siguientes, incluidas sus correcciones individuales. Los anteriores se conservarán.</p> }
+        @else if (contribution.recurrenceOccurrenceId) { <p class="mb-4 text-sm text-base-content/70">Los cambios afectan únicamente este aporte; la recurrencia continuará igual.</p> }
+        <app-savings-contribution-form [contributionToEdit]="contribution" [recurrenceToEdit]="savingsRecurrenceForEditing()" [editingGoalName]="contribution.goalName" (cancelled)="closeSavingsEdit()" (contributionSaved)="onContributionUpdated()" (recurrenceSaved)="onSavingsRecurrenceSaved()" />
+      </div>
+    </div>
+  }
+  @if (selectedSavingsForStopping(); as contribution) {
+    <div class="modal modal-open" role="alertdialog" aria-modal="true" aria-labelledby="stop-savings-title" aria-describedby="stop-savings-description">
+      <div class="modal-box max-w-md">
+        <h2 id="stop-savings-title" class="text-xl font-bold">Detener recurrencia</h2>
+        <p id="stop-savings-description" class="mt-3 text-sm text-base-content/70">Se eliminará este aporte de {{ contribution.goalName }} y los siguientes de la recurrencia. Los anteriores se conservarán.</p>
+        @if (stopRecurrenceErrorMessage(); as error) { <p class="mt-4 text-sm text-error" role="alert">{{ error }}</p> }
+        <div class="modal-action"><button class="btn btn-ghost" type="button" [disabled]="isStoppingRecurrence()" (click)="selectedSavingsForStopping.set(null)">Cancelar</button><button class="btn btn-primary" type="button" [disabled]="isStoppingRecurrence()" (click)="confirmStopSavingsRecurrence()">{{ isStoppingRecurrence() ? 'Deteniendo...' : 'Detener recurrencia' }}</button></div>
+      </div>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar confirmación" [disabled]="isStoppingRecurrence()" (click)="selectedSavingsForStopping.set(null)">Cerrar</button>
+    </div>
+  }
+  @if (selectedContributionForDeletion(); as contribution) {
+    <div class="modal modal-open" role="alertdialog" aria-modal="true" aria-labelledby="delete-contribution-title" aria-describedby="delete-contribution-description">
+      <div class="modal-box max-w-md">
+        <button class="btn btn-sm btn-circle btn-ghost absolute right-4 top-4" type="button" aria-label="Cerrar confirmación" [disabled]="isDeletingContribution()" (click)="onCloseDeleteContribution()">✕</button>
+        <div class="pr-10">
+          <p class="text-sm font-semibold text-error">Eliminar aporte</p>
+          <h2 id="delete-contribution-title" class="mt-2 text-xl font-bold">¿Eliminar este aporte?</h2>
+          <p id="delete-contribution-description" class="mt-3 text-sm text-base-content/70">
+            Se eliminará el aporte de <span class="font-semibold text-base-content">{{ contribution.amount | currency: contribution.currencyCode : 'symbol-narrow' : '1.0-0' : 'es-CO' }}</span> a la meta <span class="font-semibold text-base-content">{{ contribution.goalName }}</span>. Esta acción no se puede deshacer.
+            @if (contribution.recurrenceOccurrenceId !== null) {
+              Solo se eliminará este aporte; la recurrencia continuará.
+            }
+          </p>
+        </div>
+        @if (deleteContributionErrorMessage(); as errorMessage) {
+          <div class="alert alert-error mt-5 text-sm" role="alert"><span>{{ errorMessage }}</span></div>
+        }
+        <div class="modal-action mt-7">
+          <button class="btn btn-ghost" type="button" [disabled]="isDeletingContribution()" (click)="onCloseDeleteContribution()">Cancelar</button>
+          <button class="btn btn-error" type="button" [disabled]="isDeletingContribution()" (click)="confirmDeleteContribution()">
+            @if (isDeletingContribution()) { Eliminando... } @else { Eliminar aporte }
+          </button>
+        </div>
+      </div>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar confirmación" [disabled]="isDeletingContribution()" (click)="onCloseDeleteContribution()">Cerrar</button>
     </div>
   }
   @if (selectedRecurrenceTransactionForStopping(); as transaction) {

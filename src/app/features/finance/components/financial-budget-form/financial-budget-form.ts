@@ -1,11 +1,11 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { FinancialCategory } from '../../models/financial-category.model';
+import { FinancialCategory } from '../../models/categories/financial-category.model';
 import { FinancialCategoryService } from '../../services/financial-category.service';
 import { FinancialBudgetService } from '../../services/financial-budget.service';
-import { ExpenseScope } from '../../models/financial-transaction.model';
-import { FinancialBudgetInput } from '../../models/financial-budget.input';
-import { FinancialBudget, FinancialBudgetScope } from '../../models/financial-budget.model';
+import { ExpenseScope } from '../../models/transactions/financial-transaction.model';
+import { FinancialBudgetInput } from '../../models/budgets/financial-budget.input';
+import { FinancialBudget, FinancialBudgetScope } from '../../models/budgets/financial-budget.model';
 import { CurrencyAmountInputComponent } from '../currency-amount-input/currency-amount-input.component';
 
 

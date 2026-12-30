@@ -32,13 +32,13 @@ import {
   LucideUtensils,
   LucideWalletCards,
 } from '@lucide/angular';
-import { FinancialCategory } from '../../models/financial-category.model';
+import { FinancialCategory } from '../../models/categories/financial-category.model';
 import {
   FinancialFilterSelection,
   FinancialMemberView,
-} from '../../models/financial-filter-selection.model';
-import { TransactionType } from '../../models/financial-transaction.model';
-import { FinancialActivityDateRange } from '../../models/financial-activity-date-range.model';
+} from '../../models/activity/financial-filter-selection.model';
+import type { FinancialActivityType } from '../../models/activity/financial-activity-type.model';
+import { FinancialActivityDateRange } from '../../models/activity/financial-activity-date-range.model';
 
 @Component({
   selector: 'app-financial-filters',
@@ -167,7 +167,7 @@ export class FinancialFiltersComponent {
   }
 
   public onTransactionTypeChange(
-    transactionType: TransactionType | undefined,
+    transactionType: FinancialActivityType | undefined,
     dropdown?: HTMLDetailsElement,
   ): void {
     this.closeDropdown(dropdown);
@@ -179,7 +179,10 @@ export class FinancialFiltersComponent {
     this.emitFilters({
       transactionType,
       categoryIds: undefined,
-      isSmallExpense: transactionType === 'income' ? undefined : this.filters().isSmallExpense,
+      isSmallExpense:
+      transactionType === 'income' || transactionType === 'saving'
+        ? undefined
+        : this.filters().isSmallExpense,
     });
   }
 
@@ -204,7 +207,7 @@ export class FinancialFiltersComponent {
 
   public onSmallExpenseToggle(): void {
     this.emitFilters({
-      isSmallExpense: this.filters().isSmallExpense === true ? undefined : true,
+      isSmallExpense: this.filters().isSmallExpense ? undefined : true,
     });
   }
 

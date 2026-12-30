@@ -1,0 +1,137 @@
+<form
+  [formGroup]="goalForm"
+  (ngSubmit)="onSave()"
+  class="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-7"
+  novalidate
+>
+  <header class="mb-6">
+    <h2 class="text-2xl font-bold tracking-tight">
+      {{ isEditing() ? 'Editar meta de ahorro' : 'Crear meta de ahorro' }}
+    </h2>
+    <p class="mt-1 text-sm text-base-content/60">Define un objetivo de ahorro y avancen juntos.</p>
+  </header>
+  <div class="space-y-5">
+    <div>
+      <label for="goal-name" class="mb-2 block text-sm font-semibold">Nombre de la meta</label>
+      <input
+        id="goal-name"
+        class="input input-bordered w-full"
+        formControlName="name"
+        maxlength="120"
+        placeholder="Ej. Viaje a la playa"
+      />
+      @if (goalForm.controls.name.touched && goalForm.controls.name.invalid) {
+        <p class="mt-1 text-sm text-error">Ingresa un nombre de hasta 120 caracteres.</p>
+      }
+    </div>
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div>
+        <label for="goal-amount" class="mb-2 block text-sm font-semibold">Monto objetivo</label>
+        <app-currency-amount-input inputId="goal-amount" formControlName="targetAmount" />
+        @if (goalForm.controls.targetAmount.touched && goalForm.controls.targetAmount.invalid) {
+          <p class="mt-1 text-sm text-error">Ingresa un monto mayor que cero.</p>
+        }
+      </div>
+      <div>
+        <label for="goal-date" class="mb-2 block text-sm font-semibold"
+          >Fecha objetivo <span class="font-normal text-base-content/60">(opcional)</span></label
+        >
+        <input
+          id="goal-date"
+          type="date"
+          class="input input-bordered w-full"
+          formControlName="targetDate"
+        />
+      </div>
+    </div>
+    <fieldset>
+      <legend class="text-sm font-semibold">Alcance</legend>
+      <p class="mt-1 text-xs text-base-content/60">
+        Define si la meta es personal o compartida con tu pareja.
+      </p>
+      @if (isEditing()) {
+        <p class="mt-1 text-xs text-base-content/60">
+          El alcance no se puede cambiar después de crear la meta.
+        </p>
+      }
+      <div class="mt-2 grid grid-cols-2 gap-3">
+        <label
+          class="flex cursor-pointer items-center gap-2 rounded-xl border border-base-300 px-4 py-3 text-sm font-semibold has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary has-disabled:cursor-not-allowed has-disabled:opacity-70"
+          ><input
+            class="radio radio-sm radio-primary"
+            type="radio"
+            formControlName="scope"
+            value="personal"
+          />
+          Personal</label
+        >
+        <label
+          class="flex cursor-pointer items-center gap-2 rounded-xl border border-base-300 px-4 py-3 text-sm font-semibold has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary has-disabled:cursor-not-allowed has-disabled:opacity-70"
+          ><input
+            class="radio radio-sm radio-primary"
+            type="radio"
+            formControlName="scope"
+            value="shared"
+          />
+          Compartida</label
+        >
+      </div>
+    </fieldset>
+    @if (goalForm.controls.scope.value === 'personal') {
+      <fieldset>
+        <legend class="text-sm font-semibold">Visibilidad</legend>
+        <p class="mt-1 text-xs text-base-content/60">
+          Elige si tu pareja puede ver esta meta y sus aportes.
+        </p>
+        <div class="mt-2 grid grid-cols-2 gap-3">
+          <label
+            class="flex cursor-pointer items-center gap-2 rounded-xl border border-base-300 px-4 py-3 text-sm font-semibold has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary"
+            ><input
+              class="radio radio-sm radio-primary"
+              type="radio"
+              formControlName="visibility"
+              value="private"
+            />
+            Privada</label
+          >
+          <label
+            class="flex cursor-pointer items-center gap-2 rounded-xl border border-base-300 px-4 py-3 text-sm font-semibold has-checked:border-primary has-checked:bg-primary/10 has-checked:text-primary"
+            ><input
+              class="radio radio-sm radio-primary"
+              type="radio"
+              formControlName="visibility"
+              value="couple"
+            />
+            Visible para mi pareja</label
+          >
+        </div>
+      </fieldset>
+    }
+    <p class="rounded-xl border border-[#CCD0E8] bg-[#E6E8F4] px-4 py-3 text-sm text-[#424E9E]">
+      <strong>Meta:</strong>
+      {{
+        goalForm.controls.scope.value === 'shared'
+          ? 'Ahorro compartido · Ambos pueden verla y aportar'
+          : goalForm.controls.visibility.value === 'private'
+            ? 'Ahorro personal · Solo tú puedes verla'
+            : 'Ahorro personal · Tu pareja puede verla'
+      }}
+    </p>
+    @if (saveErrorMessage(); as error) {
+      <p class="text-sm text-error" role="alert">{{ error }}</p>
+    }
+    <div class="flex flex-wrap justify-between gap-3 border-t border-base-300 pt-5">
+      <button
+        class="btn btn-ghost rounded-xl"
+        type="button"
+        [disabled]="isSaving()"
+        (click)="onCancel()"
+      >
+        Cancelar
+      </button>
+      <button class="btn btn-primary rounded-xl" type="submit" [disabled]="isSaving()">
+        {{ isSaving() ? 'Guardando...' : isEditing() ? 'Guardar cambios' : 'Crear meta' }}
+      </button>
+    </div>
+  </div>
+</form>

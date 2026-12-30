@@ -1,4 +1,4 @@
-import type { ExpenseScope } from './financial-transaction.model';
+import type { ExpenseScope } from '../transactions/financial-transaction.model';
 
 export type FinancialBudgetScope = 'personal' | 'shared';
 

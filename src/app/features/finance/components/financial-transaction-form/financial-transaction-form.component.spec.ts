@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FinancialCategory } from '../../models/financial-category.model';
-import { FinancialTransaction } from '../../models/financial-transaction.model';
+import { FinancialCategory } from '../../models/categories/financial-category.model';
+import { FinancialTransaction } from '../../models/transactions/financial-transaction.model';
 import { FinancialService } from '../../services/financial.service';
 import { FinancialCategoryService } from '../../services/financial-category.service';
 import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';

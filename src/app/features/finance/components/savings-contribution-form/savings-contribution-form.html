@@ -1,0 +1,92 @@
+@if (successMessage(); as message) {
+  <div class="fixed top-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-xl border border-[#0F766E]/25 bg-[#ECFDF5] px-4 py-3 text-center text-sm font-medium text-[#0F766E] shadow-lg" role="status" aria-live="polite">
+    {{ message }}
+  </div>
+}
+<form [formGroup]="savingsContributionForm" (ngSubmit)="onSave()" class="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-8">
+  <div class="space-y-5">
+    <div>
+      <label for="savings-goal" class="mb-2 block text-sm font-semibold">Meta de ahorro</label>
+      @if (contributionToEdit()) {
+        <p class="rounded-xl border border-base-300 bg-base-200 px-4 py-3 text-sm">{{ editingGoalName() }}</p>
+        <p class="mt-1 text-xs text-base-content/60">La meta del aporte no se puede cambiar.</p>
+      } @else if (isLoadingGoals()) {
+        <p class="text-sm text-base-content/60" role="status">Cargando metas...</p>
+      } @else if (loadErrorMessage(); as error) {
+        <div class="alert alert-error text-sm" role="alert"><span>{{ error }}</span><button class="btn btn-sm" type="button" (click)="loadGoals()">Reintentar</button></div>
+      } @else if (goals().length === 0) {
+        <p class="rounded-xl border border-[#CCD0E8] bg-[#E6E8F4] p-4 text-sm text-[#424E9E]">Aún no tienes metas activas disponibles para aportar.</p>
+      } @else {
+        <select id="savings-goal" formControlName="goalId" class="select select-bordered w-full">
+          <option value="">Selecciona una meta de ahorro</option>
+          @for (goal of goals(); track goal.id) {
+            <option [value]="goal.id">{{ goal.name }} · {{ goal.scope === 'shared' ? 'Compartida' : 'Personal' }}</option>
+          }
+        </select>
+        @if (savingsContributionForm.controls.goalId.touched && savingsContributionForm.controls.goalId.invalid) {
+          <p class="mt-1 text-sm text-error">Selecciona una meta.</p>
+        }
+      }
+    </div>
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div>
+        <label for="savings-amount" class="mb-2 block text-sm font-semibold">Monto</label>
+        <app-currency-amount-input inputId="savings-amount" formControlName="amount" />
+        @if (savingsContributionForm.controls.amount.touched && savingsContributionForm.controls.amount.invalid) {
+          <p class="mt-1 text-sm text-error">Ingresa un monto mayor que cero.</p>
+        }
+      </div>
+      <div>
+        <label for="savings-date" class="mb-2 block text-sm font-semibold">{{ recurrenceToEdit() || (savingsContributionForm.controls.isRecurring.value && !contributionToEdit()) ? 'Fecha de inicio' : 'Fecha del aporte' }}</label>
+        <input id="savings-date" class="input input-bordered w-full" type="date" formControlName="effectiveDate" />
+        @if (savingsContributionForm.controls.effectiveDate.touched && savingsContributionForm.controls.effectiveDate.invalid) {
+          <p class="mt-1 text-sm text-error">Selecciona una fecha.</p>
+        }
+      </div>
+    </div>
+    @if (!contributionToEdit() || recurrenceToEdit()) {
+      <section class="overflow-hidden rounded-xl border border-[#CCD0E8]">
+        <label class="flex cursor-pointer items-center justify-between gap-3 bg-[#E6E8F4] px-4 py-3 text-sm font-semibold text-[#424E9E]">
+          <span>Repetir aporte</span>@if (recurrenceToEdit()) { <span class="text-xs">Recurrencia activa</span> } @else { <input type="checkbox" class="toggle toggle-primary toggle-sm" formControlName="isRecurring" /> }
+        </label>
+        @if (savingsContributionForm.controls.isRecurring.value) {
+          <div class="space-y-4 p-4">
+            <fieldset><legend class="mb-2 text-sm font-semibold">Frecuencia</legend>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                @for (option of [{value:'daily', label:'Diaria'}, {value:'weekly', label:'Semanal'}, {value:'semi_monthly', label:'Quincenal'}, {value:'monthly', label:'Mensual'}, {value:'yearly', label:'Anual'}]; track option.value) {
+                  <label class="cursor-pointer rounded-lg border border-base-300 px-2 py-2 text-center text-sm has-checked:border-primary has-checked:bg-primary has-checked:text-primary-content"><input class="sr-only" type="radio" formControlName="frequencyUnit" [value]="option.value" />{{ option.label }}</label>
+                }
+              </div>
+            </fieldset>
+            <div class="grid gap-4 sm:grid-cols-2">
+              @if (savingsContributionForm.controls.frequencyUnit.value !== 'semi_monthly') {
+                <div><label for="saving-interval" class="mb-1 block text-sm font-semibold">Repetir cada {{ savingsContributionForm.controls.frequencyUnit.value === 'daily' ? 'cuántos días' : savingsContributionForm.controls.frequencyUnit.value === 'weekly' ? 'cuántas semanas' : savingsContributionForm.controls.frequencyUnit.value === 'monthly' ? 'cuántos meses' : 'cuántos años' }}</label><input id="saving-interval" type="number" min="1" step="1" class="input input-bordered w-full" formControlName="intervalCount" /></div>
+              }
+              <div><label for="saving-end" class="mb-1 block text-sm font-semibold">Fecha de finalización <span class="font-normal text-base-content/60">(opcional)</span></label><input id="saving-end" type="date" class="input input-bordered w-full" formControlName="endDate" /></div>
+            </div>
+            @if (savingsContributionForm.controls.frequencyUnit.value === 'weekly') {
+              <fieldset><legend class="mb-2 text-sm font-semibold">Días de la semana</legend><div class="flex flex-wrap gap-2">@for (day of weekdays; track day.value) { <button type="button" class="btn btn-sm" [class.btn-primary]="savingsContributionForm.controls.weekDays.value.includes(day.value)" [attr.aria-label]="day.name" [attr.aria-pressed]="savingsContributionForm.controls.weekDays.value.includes(day.value)" (click)="toggleWeekday(day.value)">{{ day.label }}</button> }</div></fieldset>
+            }
+            @if (savingsContributionForm.controls.frequencyUnit.value === 'semi_monthly') { <p class="text-sm text-base-content/60">Se repetirá el día 15 y al final de cada mes.</p> }
+            @if (savingsContributionForm.controls.frequencyUnit.value === 'monthly' || savingsContributionForm.controls.frequencyUnit.value === 'yearly') { <p class="text-sm text-base-content/60">La repetición toma el día de la fecha de inicio; en meses más cortos se usa el último día.</p> }
+          </div>
+        }
+      </section>
+    }
+    <div>
+      <label for="savings-concept" class="mb-2 block text-sm font-semibold">Concepto <span class="font-normal text-base-content/60">(opcional)</span></label>
+      <textarea id="savings-concept" class="textarea textarea-bordered w-full" rows="3" maxlength="180" formControlName="concept" placeholder="Por ejemplo: vacaciones o fondo de emergencia"></textarea>
+      @if (savingsContributionForm.controls.concept.touched && savingsContributionForm.controls.concept.invalid) {
+        <p class="mt-1 text-sm text-error">El concepto no puede superar los 180 caracteres.</p>
+      }
+    </div>
+    <p class="rounded-xl border border-[#CCD0E8] bg-[#E6E8F4] px-4 py-3 text-sm text-[#424E9E]">El aporte se registra a tu nombre.</p>
+    @if (saveErrorMessage(); as error) { <p class="text-sm text-error" role="alert">{{ error }}</p> }
+    @if (initialGoalId() || contributionToEdit()) {
+      <button class="btn btn-ghost w-full" type="button" [disabled]="isSaving()" (click)="cancelled.emit()">Cancelar</button>
+    }
+    <button class="btn btn-primary w-full" type="submit" [disabled]="isSaving() || isLoadingGoals() || !!loadErrorMessage() || (!contributionToEdit() && goals().length === 0)">
+      @if (isSaving()) { Guardando... } @else if (contributionToEdit()) { Guardar cambios } @else { Guardar aporte }
+    </button>
+  </div>
+</form>

@@ -1,13 +1,13 @@
 import { inject, Service } from '@angular/core';
 import { SUPABASE_CLIENT } from '../../../core/supabase/supabase.provider';
 import { AuthService } from '../../auth/services/auth.service';
-import { FinancialTransaction, TransactionType } from '../models/financial-transaction.model';
-import { FinancialTransactionInput } from '../models/financial-transaction.input';
-import { FinancialActivityItem } from '../models/financial-activity-item.model';
-import { FinancialActivityQuery } from '../models/financial-activity-query.model';
-import { FinancialActivityFilters } from '../models/financial-activity-filters.model';
-import { FinancialActivitySummary } from '../models/financial-activity-summary.model';
-import { FinancialActivityResult } from '../models/financial-activity-result.model';
+import { FinancialTransaction, TransactionType } from '../models/transactions/financial-transaction.model';
+import { FinancialTransactionInput } from '../models/transactions/financial-transaction.input';
+import { FinancialActivityItem } from '../models/activity/financial-activity-item.model';
+import { FinancialActivityQuery } from '../models/activity/financial-activity-query.model';
+import { FinancialActivityFilters } from '../models/activity/financial-activity-filters.model';
+import { FinancialActivitySummary } from '../models/activity/financial-activity-summary.model';
+import { FinancialActivityResult } from '../models/activity/financial-activity-result.model';
 
 interface FinancialTransactionRow {
   id: string;
@@ -26,19 +26,38 @@ interface FinancialTransactionRow {
   updated_at: string;
 }
 
-interface FinancialActivityRow extends FinancialTransactionRow {
-  category: {
-    name: string;
-  };
-  subcategory: {
-    name: string;
-  } | null;
+interface FinancialActivityRow {
+  entry_type: 'transaction' | 'savings_contribution';
+  movement_type: 'income' | 'expense' | 'saving';
+
+  id: string;
+  couple_space_id: string;
+  created_by: string;
+  amount: number | string;
+  currency_code: string;
+  effective_date: string;
+  concept: string | null;
+
+  category_id: string | null;
+  category_name: string | null;
+  subcategory_id: string | null;
+  subcategory_name: string | null;
+  expense_scope: FinancialTransaction['expenseScope'];
+  is_small_expense: boolean | null;
+
+  goal_id: string | null;
+  goal_name: string | null;
+  goal_scope: 'personal' | 'shared' | null;
+
   recurrence_occurrence_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 interface FinancialActivitySummaryRow {
   income_total: string;
   expense_total: string;
+  savings_total: number | string;
   balance: string;
 }
 
@@ -100,22 +119,20 @@ export class FinancialService {
     const to = query.page * query.pageSize - 1;
 
     let activityQuery = this.supabase
-      .from('financial_transactions')
-      .select(
-        'id,couple_space_id,created_by,transaction_type,category_id,subcategory_id,amount,currency_code,effective_date,concept,expense_scope,is_small_expense,created_at,updated_at,category:financial_categories(name),recurrence_occurrence_id,subcategory:financial_subcategories(name)',
-        { count: 'exact' },
-      )
+      .from('financial_activity_feed')
+      .select('*', { count: 'exact' })
       .eq('couple_space_id', query.coupleSpaceId)
       .gte('effective_date', query.startDate)
       .lte('effective_date', query.endDate)
       .order('effective_date', { ascending: false })
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
+      .order('entry_type', { ascending: false })
       .range(from, to);
 
     const equalityFilters = [
       ['created_by', query.creatorId],
-      ['transaction_type', query.transactionType],
+      ['movement_type', query.transactionType],
       ['subcategory_id', query.subcategoryId],
       ['is_small_expense', query.isSmallExpense],
     ] as const;
@@ -167,11 +184,52 @@ export class FinancialService {
   }
 
   private mapFinancialActivityItem(row: FinancialActivityRow): FinancialActivityItem {
-    return {
-      ...this.mapFinancialTransaction(row),
-      categoryName: row.category.name,
-      subcategoryName: row.subcategory?.name ?? null,
+    const common = {
+      id: row.id,
+      coupleSpaceId: row.couple_space_id,
+      createdBy: row.created_by,
+      amount: String(row.amount),
+      currencyCode: row.currency_code,
+      effectiveDate: row.effective_date,
+      concept: row.concept,
       recurrenceOccurrenceId: row.recurrence_occurrence_id,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+
+    if (row.entry_type === 'savings_contribution') {
+      if (!row.goal_id || !row.goal_name || !row.goal_scope) {
+        throw new Error('The savings activity is missing its goal information.');
+      }
+
+      return {
+        ...common,
+        entryType: 'savings_contribution',
+        goalId: row.goal_id,
+        goalName: row.goal_name,
+        goalScope: row.goal_scope,
+      };
+    }
+
+    if (
+      (row.movement_type !== 'income' && row.movement_type !== 'expense') ||
+      !row.category_id ||
+      !row.category_name ||
+      row.is_small_expense === null
+    ) {
+      throw new Error('The transaction activity is missing required information.');
+    }
+
+    return {
+      ...common,
+      entryType: 'transaction',
+      transactionType: row.movement_type,
+      categoryId: row.category_id,
+      categoryName: row.category_name,
+      subcategoryId: row.subcategory_id,
+      subcategoryName: row.subcategory_name,
+      expenseScope: row.expense_scope,
+      isSmallExpense: row.is_small_expense,
     };
   }
 
@@ -207,9 +265,10 @@ export class FinancialService {
 
     const financialSummary = data as FinancialActivitySummaryRow;
     return {
-      incomeTotal: financialSummary.income_total,
-      expenseTotal: financialSummary.expense_total,
-      balance: financialSummary.balance,
+      incomeTotal: String(financialSummary.income_total),
+      expenseTotal: String(financialSummary.expense_total),
+      savingsTotal: String(financialSummary.savings_total),
+      balance: String(financialSummary.balance),
     };
   }
 

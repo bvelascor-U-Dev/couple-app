@@ -87,9 +87,12 @@
         [class.border-base-300]="filters().transactionType === undefined"
         [class.bg-base-100]="filters().transactionType === undefined"
         [class.text-base-content/80]="filters().transactionType === undefined"
-        [class.border-primary/50]="filters().transactionType !== undefined"
-        [class.bg-primary/8]="filters().transactionType !== undefined"
-        [class.text-primary]="filters().transactionType !== undefined"
+        [class.border-primary/50]="filters().transactionType !== undefined && filters().transactionType !== 'saving'"
+        [class.bg-primary/8]="filters().transactionType !== undefined && filters().transactionType !== 'saving'"
+        [class.text-primary]="filters().transactionType !== undefined && filters().transactionType !== 'saving'"
+        [class.border-[#CCD0E8]]="filters().transactionType === 'saving'"
+        [class.bg-[#E6E8F4]]="filters().transactionType === 'saving'"
+        [class.text-[#424E9E]]="filters().transactionType === 'saving'"
       >
         <svg
           class="size-5"
@@ -111,6 +114,8 @@
           <span>Ingresos</span>
         } @else if (filters().transactionType === 'expense') {
           <span>Gastos</span>
+        } @else if (filters().transactionType === 'saving') {
+          <span>Ahorros</span>
         } @else {
           <span>Todos</span>
         }
@@ -191,9 +196,28 @@
             }
           </button>
         </li>
+        <li>
+          <button
+            class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left"
+            [class.bg-[#E6E8F4]]="filters().transactionType === 'saving'"
+            [class.text-[#424E9E]]="filters().transactionType === 'saving'"
+            type="button"
+            (click)="onTransactionTypeChange('saving', transactionTypeFilter)"
+          >
+            <span
+              class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#D7DAEF] text-[#424E9E]"
+              aria-hidden="true"
+            ><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z" /><path d="M16 10h.01" /><path d="M2 8v1a2 2 0 0 0 2 2h1" /></svg></span>
+            <span class="flex-1">Ahorros</span>
+            @if (filters().transactionType === 'saving') {
+              <span class="text-[#424E9E]">✓</span>
+            }
+          </button>
+        </li>
       </ul>
     </details>
 
+    @if (filters().transactionType !== 'saving') {
     <details class="dropdown">
       <summary
         class="btn min-h-11 rounded-xl px-4 shadow-none transition-colors hover:border-primary/50 hover:bg-primary/8 hover:text-primary"
@@ -355,8 +379,9 @@
         }
       </div>
     </details>
+    }
 
-    @if (filters().transactionType !== 'income') {
+    @if (filters().transactionType !== 'income' && filters().transactionType !== 'saving') {
       <button
         class="flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm font-medium shadow-none transition-colors"
         [class.border-base-300]="filters().isSmallExpense !== true"

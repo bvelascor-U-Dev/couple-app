@@ -1,9 +1,9 @@
 import { inject, Service } from '@angular/core';
 import { SUPABASE_CLIENT } from '../../../core/supabase/supabase.provider';
 import { AuthService } from '../../auth/services/auth.service';
-import { TransactionType } from '../models/financial-transaction.model';
-import { FinancialCategory } from '../models/financial-category.model';
-import { FinancialSubcategory } from '../models/financial-subcategory.model';
+import { TransactionType } from '../models/transactions/financial-transaction.model';
+import { FinancialCategory } from '../models/categories/financial-category.model';
+import { FinancialSubcategory } from '../models/categories/financial-subcategory.model';
 
 interface FinancialCategoryRow {
   id: string;

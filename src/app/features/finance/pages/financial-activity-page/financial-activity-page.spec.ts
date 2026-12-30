@@ -4,11 +4,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { CoupleSpaceOverview } from '../../../couple-space/models/couple-space-overview.model';
 import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
 import { AuthService } from '../../../auth/services/auth.service';
-import type { FinancialActivityItem } from '../../models/financial-activity-item.model';
-import type { FinancialActivitySummary } from '../../models/financial-activity-summary.model';
+import type { FinancialActivityItem, FinancialTransactionActivity } from '../../models/activity/financial-activity-item.model';
+import type { FinancialActivitySummary } from '../../models/activity/financial-activity-summary.model';
 import { FinancialService } from '../../services/financial.service';
 import { FinancialCategoryService } from '../../services/financial-category.service';
 import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';
+import { FinancialSavingsService } from '../../services/financial-savings.service';
+import { FinancialSavingsRecurrenceService } from '../../services/financial-savings-recurrence.service';
 import { FinancialActivityPage } from './financial-activity-page';
 
 registerLocaleData(localeEs, 'es-CO');
@@ -21,6 +23,8 @@ describe('FinancialActivityPage', () => {
   const deleteTransaction = vi.fn();
   const getRecurrenceSchedule = vi.fn();
   const stopRecurringTransaction = vi.fn();
+  const getSavingsRecurrenceSchedule = vi.fn();
+  const stopRecurringSavingsContribution = vi.fn();
   const requireAuthenticatedUserId = vi.fn();
 
   const coupleSpaceServiceMock = {
@@ -68,8 +72,9 @@ describe('FinancialActivityPage', () => {
     ],
   };
 
-  const activityItems: FinancialActivityItem[] = [
+  const activityItems: FinancialTransactionActivity[] = [
     {
+      entryType: 'transaction',
       id: 'transaction-1',
       coupleSpaceId: 'couple-space-1',
       createdBy: 'user-2',
@@ -93,6 +98,7 @@ describe('FinancialActivityPage', () => {
   const activitySummary: FinancialActivitySummary = {
     incomeTotal: '4000000.0000',
     expenseTotal: '25000.0000',
+    savingsTotal: '0',
     balance: '3975000.0000',
   };
 
@@ -113,6 +119,8 @@ describe('FinancialActivityPage', () => {
     await TestBed.configureTestingModule({
       imports: [FinancialActivityPage],
       providers: [
+        { provide: FinancialSavingsService, useValue: { deleteSavingsContribution: vi.fn() } },
+        { provide: FinancialSavingsRecurrenceService, useValue: { getSavingsRecurrenceSchedule, stopRecurringSavingsContribution } },
         {
           provide: CoupleSpaceService,
           useValue: coupleSpaceServiceMock,
@@ -145,6 +153,17 @@ describe('FinancialActivityPage', () => {
     await vi.waitFor(() => expect(component.isLoading()).toBe(false));
     fixture.detectChanges();
   }
+
+  it('blocks partner recurrence management and warns when an owned savings recurrence is closed', async () => {
+    await initializeComponent();
+    const contribution = { entryType: 'savings_contribution' as const, id: 'c', goalId: 'g', goalName: 'Viaje', goalScope: 'shared' as const, coupleSpaceId: 'couple-space-1', createdBy: 'user-2', amount: '100', currencyCode: 'COP', effectiveDate: '2026-11-01', concept: null, recurrenceOccurrenceId: 'o', createdAt: 't', updatedAt: 't' };
+    await component.requestSavingsRecurrence(contribution, 'stop');
+    expect(getSavingsRecurrenceSchedule).not.toHaveBeenCalled();
+    getSavingsRecurrenceSchedule.mockResolvedValue({ isActive: false });
+    await component.requestSavingsRecurrence({ ...contribution, createdBy: 'user-1' }, 'edit');
+    expect(component.recurrenceClosedMessage()).toContain('detenida');
+    expect(component.selectedContributionForEditing()).toBeNull();
+  });
 
   it('should load and render the current couple space activity and summary', async () => {
     await initializeComponent();

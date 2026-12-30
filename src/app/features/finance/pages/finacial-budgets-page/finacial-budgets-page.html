@@ -6,14 +6,14 @@
   }
   <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div>
-      <h2 class="text-xl font-bold tracking-tight text-primary lg:text-2xl">Presupuestos</h2>
+      <h2 class="text-xl font-bold tracking-tight text-[#8F5A06] lg:text-2xl">Presupuestos</h2>
       <p class="mt-2 text-sm text-base-content/65">
         Define tus límites personales y compartidos para organizar los gastos de cada mes.
       </p>
     </div>
 
     <button
-      class="btn btn-primary w-full shrink-0 gap-2 rounded-xl sm:w-auto"
+      class="btn w-full shrink-0 gap-2 rounded-xl border-[#E6D5AE] bg-[#F4ECDC] text-[#8F5A06] hover:border-[#D9C08A] hover:bg-[#ECDFC0] sm:w-auto"
       type="button"
       (click)="isCreatingBudget.set(true)"
     >
@@ -55,7 +55,7 @@
         </svg>
       </button>
       <span
-        class="flex min-h-9 min-w-36 items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 text-sm font-semibold capitalize text-primary"
+        class="flex min-h-9 min-w-36 items-center justify-center gap-2 rounded-xl border border-[#E6D5AE] bg-[#F4ECDC] px-3 text-sm font-semibold capitalize text-[#8F5A06]"
         aria-live="polite"
       >
         <svg
@@ -104,7 +104,7 @@
       <button
         class="btn btn-sm rounded-xl border-base-300"
         type="button"
-        [class.btn-primary]="selectedScope() === 'all'"
+        [class]="selectedScope() === 'all' ? 'border-[#E6D5AE] bg-[#F4ECDC] text-[#8F5A06] hover:bg-[#ECDFC0]' : ''"
         [class.btn-ghost]="selectedScope() !== 'all'"
         [attr.aria-pressed]="selectedScope() === 'all'"
         (click)="selectedScope.set('all')"
@@ -114,7 +114,7 @@
       <button
         class="btn btn-sm rounded-xl border-base-300"
         type="button"
-        [class.btn-primary]="selectedScope() === 'personal'"
+        [class]="selectedScope() === 'personal' ? 'border-[#E6D5AE] bg-[#F4ECDC] text-[#8F5A06] hover:bg-[#ECDFC0]' : ''"
         [class.btn-ghost]="selectedScope() !== 'personal'"
         [attr.aria-pressed]="selectedScope() === 'personal'"
         (click)="selectedScope.set('personal')"
@@ -124,7 +124,7 @@
       <button
         class="btn btn-sm rounded-xl border-base-300"
         type="button"
-        [class.btn-primary]="selectedScope() === 'shared'"
+        [class]="selectedScope() === 'shared' ? 'border-[#E6D5AE] bg-[#F4ECDC] text-[#8F5A06] hover:bg-[#ECDFC0]' : ''"
         [class.btn-ghost]="selectedScope() !== 'shared'"
         [attr.aria-pressed]="selectedScope() === 'shared'"
         (click)="selectedScope.set('shared')"
@@ -137,7 +137,7 @@
   @if (isLoadingBudgets()) {
     <div class="rounded-2xl border border-base-300 bg-base-100 p-5" role="status">
       <p class="mb-4 flex items-center gap-2 text-sm text-base-content/60">
-        <span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span
+        <span class="loading loading-spinner loading-sm text-[#8F5A06]" aria-hidden="true"></span
         >Cargando presupuestos...
       </p>
       <div class="space-y-4" aria-hidden="true">
@@ -160,10 +160,10 @@
     </div>
   } @else if (budgets().length === 0) {
     <div
-      class="rounded-2xl border border-dashed border-primary/25 bg-base-100 px-6 py-12 text-center"
+      class="rounded-2xl border border-dashed border-[#E6D5AE] bg-base-100 px-6 py-12 text-center"
     >
       <span
-        class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+        class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#ECDFC0] text-[#8F5A06]"
         aria-hidden="true"
       >
         <svg
@@ -184,7 +184,7 @@
         Crea un límite general, por categoría o para gastos hormiga y revisa cómo vas cada mes.
       </p>
       <button
-        class="btn btn-primary mt-5 rounded-xl"
+        class="btn mt-5 rounded-xl border-[#E6D5AE] bg-[#F4ECDC] text-[#8F5A06] hover:border-[#D9C08A] hover:bg-[#ECDFC0]"
         type="button"
         (click)="isCreatingBudget.set(true)"
       >
@@ -197,7 +197,7 @@
     >
       <p class="font-medium text-base-content">No hay presupuestos con este alcance.</p>
       <button
-        class="btn btn-ghost btn-sm mt-3 text-primary"
+        class="btn btn-ghost btn-sm mt-3 text-[#8F5A06]"
         type="button"
         (click)="selectedScope.set('all')"
       >
@@ -213,7 +213,7 @@
             selectedMonthLabel()
           }}
         </caption>
-        <thead class="bg-primary/5 text-xs text-base-content/75">
+        <thead class="bg-[#F4ECDC] text-xs text-base-content/75">
           <tr>
             <th class="py-4">Presupuesto</th>
             <th>Límite mensual</th>
@@ -230,7 +230,7 @@
               <td class="py-4">
                 <div class="flex items-center gap-3">
                   <span
-                    class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                    class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ECDFC0] text-[#8F5A06]"
                     aria-hidden="true"
                   >
                     <svg
@@ -358,7 +358,7 @@
               </td>
               <td>
                 <button
-                  class="btn btn-ghost btn-sm btn-square rounded-xl text-base-content/60 hover:bg-primary/10 hover:text-primary"
+                  class="btn btn-ghost btn-sm btn-square rounded-xl text-base-content/60 hover:bg-[#F4ECDC] hover:text-[#8F5A06]"
                   type="button"
                   [attr.aria-label]="'Acciones de ' + row.title"
                   [attr.popovertarget]="'budget-actions-' + row.budget.id"

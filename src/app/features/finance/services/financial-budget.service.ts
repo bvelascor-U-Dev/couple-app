@@ -1,10 +1,10 @@
 import { inject, Service } from '@angular/core';
 import { SUPABASE_CLIENT } from '../../../core/supabase/supabase.provider';
 import { AuthService } from '../../auth/services/auth.service';
-import type { FinancialBudget, FinancialBudgetScope } from '../models/financial-budget.model';
-import type { ExpenseScope } from '../models/financial-transaction.model';
-import type { FinancialBudgetInput, FinancialBudgetUpdateInput } from '../models/financial-budget.input';
-import type { FinancialBudgetProgress, FinancialBudgetStatus } from '../models/financial-budget-progress.model';
+import type { FinancialBudget, FinancialBudgetScope } from '../models/budgets/financial-budget.model';
+import type { ExpenseScope } from '../models/transactions/financial-transaction.model';
+import type { FinancialBudgetInput, FinancialBudgetUpdateInput } from '../models/budgets/financial-budget.input';
+import type { FinancialBudgetProgress, FinancialBudgetStatus } from '../models/budgets/financial-budget-progress.model';
 
 interface FinancialBudgetRow {
   id: string;

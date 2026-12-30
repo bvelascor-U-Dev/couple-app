@@ -1,4 +1,4 @@
-import { FinancialTransactionInput } from "./financial-transaction.input";
+import { FinancialTransactionInput } from "../transactions/financial-transaction.input";
 
 export type RecurrenceFrequencyUnit = 
     | 'daily'
