@@ -1,0 +1,248 @@
+<section class="space-y-5 pb-8" aria-labelledby="savings-title">
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 id="savings-title" class="text-2xl font-bold tracking-tight">Ahorros</h2>
+      <p class="mt-1 text-sm text-base-content/60">
+        Cada aporte los acerca a lo que quieren construir.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="btn rounded-xl border-[#CCD0E8] bg-[#E6E8F4] text-[#424E9E]"
+      disabled
+      title="La creación de metas se conectará en el siguiente paso"
+    >
+      <span aria-hidden="true">＋</span> Crear meta
+    </button>
+  </header>
+
+  <div
+    class="flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+  >
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Alcance de las metas">
+      <span class="mr-1 text-xs font-semibold text-base-content/60">Alcance</span>
+      @for (option of scopeOptions; track option.value) {
+        <button
+          type="button"
+          class="rounded-lg border px-3 py-2 text-xs font-medium transition-colors sm:text-sm"
+          [class.border-[#CCD0E8]]="selectedScope() === option.value"
+          [class.bg-[#E6E8F4]]="selectedScope() === option.value"
+          [class.text-[#424E9E]]="selectedScope() === option.value"
+          [class.border-transparent]="selectedScope() !== option.value"
+          [attr.aria-pressed]="selectedScope() === option.value"
+          (click)="selectedScope.set(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+    <label class="flex items-center gap-3 text-sm">
+      <span class="text-xs font-semibold text-base-content/60">Estado</span>
+      <select
+        class="select select-sm rounded-lg border-base-300"
+        [value]="selectedStatus()"
+        (change)="selectedStatus.set($any($event.target).value)"
+        aria-label="Estado de las metas"
+      >
+        @for (option of statusOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (isLoading()) {
+    <div class="grid gap-4 lg:grid-cols-2" role="status" aria-label="Cargando metas de ahorro">
+      @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+        <div
+          class="space-y-5 rounded-2xl border border-base-300 bg-base-100 p-5 motion-safe:animate-pulse"
+        >
+          <div class="h-6 w-2/3 rounded bg-[#E6E8F4]"></div>
+          <div class="h-16 rounded-xl bg-base-200"></div>
+          <div class="h-2 rounded bg-[#E6E8F4]"></div>
+        </div>
+      }
+    </div>
+  } @else if (errorMessage(); as error) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ error }}</span
+      ><button type="button" class="btn btn-sm" (click)="loadGoals()">Reintentar</button>
+    </div>
+  } @else if (!overview()) {
+    <div class="rounded-2xl border border-dashed border-base-300 bg-base-100 p-10 text-center">
+      <p class="font-semibold">Necesitas un espacio de pareja para consultar tus metas.</p>
+    </div>
+  } @else if (rows().length === 0) {
+    <div
+      class="rounded-2xl border border-dashed border-[#CCD0E8] bg-base-100 px-6 py-12 text-center"
+    >
+      <span
+        class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#E6E8F4] text-2xl text-[#424E9E]"
+        aria-hidden="true"
+        >◎</span
+      >
+      <h3 class="mt-4 font-semibold">
+        {{
+          goals().length === 0
+            ? 'Tus próximas metas empiezan aquí'
+            : 'No hay metas con estos filtros'
+        }}
+      </h3>
+      <p class="mx-auto mt-2 max-w-sm text-sm text-base-content/60">
+        {{
+          goals().length === 0
+            ? 'Aquí verás tus ahorros personales y compartidos, su avance y los aportes de cada persona.'
+            : 'Prueba otro alcance o estado para encontrar tus metas.'
+        }}
+      </p>
+    </div>
+  } @else {
+    <p class="text-sm text-base-content/55" aria-live="polite">
+      {{ rows().length }} {{ rows().length === 1 ? 'meta' : 'metas' }}
+    </p>
+    <div class="grid items-start gap-4 lg:grid-cols-2">
+      @for (row of rows(); track row.goal.id) {
+        <article
+          class="min-w-0 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm"
+        >
+          <header class="flex items-start gap-3 p-5">
+            <span
+              class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#D7DAEF] text-[#424E9E]"
+              aria-hidden="true"
+            >
+              <svg
+                class="size-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"
+                />
+                <path d="M16 10h.01M2 8v1a2 2 0 0 0 2 2h1" />
+              </svg>
+            </span>
+            <div class="min-w-0 flex-1">
+              <h3 class="break-words text-lg font-bold">{{ row.goal.name }}</h3>
+              <p class="mt-1 text-xs text-base-content/55">
+                {{
+                  row.goal.scope === 'shared'
+                    ? 'Una meta de los dos'
+                    : memberName(row.goal.createdBy)
+                }}
+              </p>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <span
+                  class="rounded-full border border-[#CCD0E8] bg-[#E6E8F4] px-2 py-0.5 text-xs font-medium text-[#424E9E]"
+                  >{{ row.goal.scope === 'shared' ? 'Compartida' : 'Personal' }}</span
+                >
+                @if (row.goal.visibility === 'private') {
+                  <span class="rounded-full bg-base-200 px-2 py-0.5 text-xs text-base-content/65"
+                    >Privada</span
+                  >
+                }
+                <span class="rounded-full bg-base-200 px-2 py-0.5 text-xs text-base-content/65">{{
+                  row.goal.status === 'active'
+                    ? 'Activa'
+                    : row.goal.status === 'completed'
+                      ? 'Completada'
+                      : 'Archivada'
+                }}</span>
+              </div>
+            </div>
+          </header>
+          <div class="space-y-4 px-5 pb-5">
+            <dl class="grid gap-3 rounded-xl bg-base-200/50 p-3 sm:grid-cols-3">
+              <div class="min-w-0">
+                <dt class="text-xs text-base-content/55">Ahorrado</dt>
+                <dd class="mt-1 break-words text-sm font-bold text-[#424E9E]">
+                  {{
+                    row.progress?.totalSaved ?? '0'
+                      | currency: row.goal.currencyCode : 'symbol-narrow' : '1.0-0' : 'es-CO'
+                  }}
+                </dd>
+              </div>
+              <div class="min-w-0">
+                <dt class="text-xs text-base-content/55">Meta</dt>
+                <dd class="mt-1 break-words text-sm font-semibold">
+                  {{
+                    row.goal.targetAmount
+                      | currency: row.goal.currencyCode : 'symbol-narrow' : '1.0-0' : 'es-CO'
+                  }}
+                </dd>
+              </div>
+              <div class="min-w-0">
+                <dt class="text-xs text-base-content/55">Falta por ahorrar</dt>
+                <dd class="mt-1 break-words text-sm font-semibold">
+                  {{
+                    row.progress?.remainingAmount ?? row.goal.targetAmount
+                      | currency: row.goal.currencyCode : 'symbol-narrow' : '1.0-0' : 'es-CO'
+                  }}
+                </dd>
+              </div>
+            </dl>
+            <div class="flex items-center gap-3">
+              <progress
+                class="h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#E6E8F4] [&::-webkit-progress-value]:bg-[#424E9E] [&::-moz-progress-bar]:bg-[#424E9E]"
+                [value]="row.barValue"
+                max="100"
+                [attr.aria-label]="'Progreso de ' + row.goal.name"
+              ></progress
+              ><span class="shrink-0 text-sm font-semibold text-[#424E9E]"
+                >{{ row.percentage | number: '1.0-1' }} %</span
+              >
+            </div>
+            @if (row.goal.targetDate) {
+              <p class="text-xs text-base-content/55">
+                Fecha objetivo: {{ row.goal.targetDate | date: 'd MMM yyyy' : '' : 'es-CO' }}
+              </p>
+            }
+            @if (row.goal.scope === 'shared' && row.progress; as progress) {
+              <details class="group border-t border-base-300 pt-3">
+                <summary
+                  class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold [&::-webkit-details-marker]:hidden"
+                >
+                  Aportes por miembro
+                  <span class="text-[#424E9E] group-open:rotate-180" aria-hidden="true">⌄</span>
+                </summary>
+                <dl class="mt-3 space-y-2 text-sm">
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-base-content/65">Tú</dt>
+                    <dd class="font-semibold">
+                      {{
+                        progress.currentMemberContributed
+                          | currency: row.goal.currencyCode : 'symbol-narrow' : '1.0-0' : 'es-CO'
+                      }}
+                    </dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt class="text-base-content/65">{{ partnerName() }}</dt>
+                    <dd class="font-semibold">
+                      {{
+                        progress.partnerContributed
+                          | currency: row.goal.currencyCode : 'symbol-narrow' : '1.0-0' : 'es-CO'
+                      }}
+                    </dd>
+                  </div>
+                </dl>
+              </details>
+            }
+            <footer class="flex justify-center border-t border-base-300 pt-3">
+              <button
+                type="button"
+                class="btn btn-sm min-w-36 rounded-lg border-[#CCD0E8] bg-[#E6E8F4] text-[#424E9E]"
+                disabled
+                title="Pendiente de conectar el formulario con esta meta"
+              >
+                Aportar
+              </button>
+            </footer>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
