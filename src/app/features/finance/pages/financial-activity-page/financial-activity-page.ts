@@ -25,10 +25,13 @@ import { FinancialTransaction } from '../../models/transactions/financial-transa
 import { FinancialTransactionFormComponent } from '../../components/financial-transaction-form/financial-transaction-form.component';
 import { RecurrenceSchedule } from '../../models/recurrence/recurrence-schedule.model';
 import { FinancialSavingsService } from '../../services/financial-savings.service';
+import { SavingsContributionForm } from '../../components/savings-contribution-form/savings-contribution-form';
+import { FinancialSavingsRecurrenceService } from '../../services/financial-savings-recurrence.service';
+import type { SavingsRecurrenceSchedule } from '../../models/savings/savings-recurrence-schedule.model';
 
 @Component({
   selector: 'app-financial-activity-page',
-  imports: [CurrencyPipe, FinancialFiltersComponent, FinancialTransactionFormComponent],
+  imports: [CurrencyPipe, FinancialFiltersComponent, FinancialTransactionFormComponent, SavingsContributionForm],
   templateUrl: './financial-activity-page.html',
 })
 export class FinancialActivityPage implements OnInit {
@@ -41,6 +44,7 @@ export class FinancialActivityPage implements OnInit {
   private readonly coupleSpaceService = inject(CoupleSpaceService);
   private readonly authService = inject(AuthService);
   private readonly financialSavingsService = inject(FinancialSavingsService);
+  private readonly savingsRecurrenceService = inject(FinancialSavingsRecurrenceService);
   readonly activityItems = signal<FinancialActivityItem[]>([]);
   readonly activitySummary = signal<FinancialActivitySummary | null>(null);
   readonly coupleSpaceOverview = signal<CoupleSpaceOverview | null>(null);
@@ -70,6 +74,9 @@ export class FinancialActivityPage implements OnInit {
   readonly recurrenceClosedMessage = signal<string | null>(null);
   readonly isCheckingRecurrence = signal(false);
   readonly selectedContributionForDeletion = signal<SavingsContributionActivity | null>(null);
+  readonly selectedContributionForEditing = signal<SavingsContributionActivity | null>(null);
+  readonly savingsRecurrenceForEditing = signal<SavingsRecurrenceSchedule | null>(null);
+  readonly selectedSavingsForStopping = signal<SavingsContributionActivity | null>(null);
   readonly isDeletingContribution = signal(false);
   readonly deleteContributionErrorMessage = signal<string | null>(null);
   private actionSuccessMessageTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -444,6 +451,69 @@ export class FinancialActivityPage implements OnInit {
     this.onCloseEditRecurrence();
     await this.loadActivity();
     this.showActionSuccessMessage('La recurrencia se actualizó correctamente.');
+  }
+
+  public onEditContribution(contribution: SavingsContributionActivity): void {
+    if (this.canManageTransaction(contribution)) this.selectedContributionForEditing.set(contribution);
+  }
+
+  public async requestSavingsRecurrence(contribution: SavingsContributionActivity, action: 'edit' | 'stop'): Promise<void> {
+    if (this.isCheckingRecurrence() || !this.canManageTransaction(contribution) || !contribution.recurrenceOccurrenceId) return;
+    this.isCheckingRecurrence.set(true);
+    this.editRecurrenceErrorMessage.set(null);
+    this.recurrenceClosedMessage.set(null);
+    try {
+      const schedule = await this.savingsRecurrenceService.getSavingsRecurrenceSchedule(contribution.recurrenceOccurrenceId);
+      if (!schedule.isActive) {
+        this.recurrenceClosedMessage.set('Esta recurrencia ya fue detenida o reemplazada y no se puede modificar.');
+        return;
+      }
+      if (action === 'edit') {
+        this.savingsRecurrenceForEditing.set(schedule);
+        this.selectedContributionForEditing.set(contribution);
+      } else {
+        this.stopRecurrenceErrorMessage.set(null);
+        this.selectedSavingsForStopping.set(contribution);
+      }
+    } catch {
+      this.editRecurrenceErrorMessage.set('No fue posible cargar la recurrencia. Inténtalo nuevamente.');
+    } finally {
+      this.isCheckingRecurrence.set(false);
+    }
+  }
+
+  public closeSavingsEdit(): void {
+    this.selectedContributionForEditing.set(null);
+    this.savingsRecurrenceForEditing.set(null);
+  }
+
+  public async onSavingsRecurrenceSaved(): Promise<void> {
+    this.closeSavingsEdit();
+    await this.loadActivity();
+    this.showActionSuccessMessage('La recurrencia se actualizó correctamente.');
+  }
+
+  public async confirmStopSavingsRecurrence(): Promise<void> {
+    const contribution = this.selectedSavingsForStopping();
+    if (!contribution?.recurrenceOccurrenceId || this.isStoppingRecurrence() || !this.canManageTransaction(contribution)) return;
+    this.isStoppingRecurrence.set(true);
+    this.stopRecurrenceErrorMessage.set(null);
+    try {
+      await this.savingsRecurrenceService.stopRecurringSavingsContribution(contribution.recurrenceOccurrenceId);
+      this.selectedSavingsForStopping.set(null);
+      await this.loadActivity();
+      this.showActionSuccessMessage('La recurrencia se detuvo correctamente.');
+    } catch {
+      this.stopRecurrenceErrorMessage.set('No fue posible detener la recurrencia. Inténtalo nuevamente.');
+    } finally {
+      this.isStoppingRecurrence.set(false);
+    }
+  }
+
+  public async onContributionUpdated(): Promise<void> {
+    this.selectedContributionForEditing.set(null);
+    await this.loadActivity();
+    this.showActionSuccessMessage('El aporte se actualizó correctamente.');
   }
 
   public onRequestDeleteContribution(

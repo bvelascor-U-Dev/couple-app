@@ -545,6 +545,11 @@
                         </svg>
                       </summary>
                       <ul class="menu dropdown-content z-20 mt-2 w-52 rounded-xl border border-base-300 bg-base-100 p-2 shadow-xl">
+                        <li><button type="button" (click)="onEditContribution(item); contributionActions.open = false"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>Editar aporte</button></li>
+                        @if (item.recurrenceOccurrenceId !== null) {
+                          <li><button type="button" [disabled]="isCheckingRecurrence()" (click)="requestSavingsRecurrence(item, 'edit'); contributionActions.open = false">Editar recurrencia</button></li>
+                          <li><button type="button" class="text-primary" [disabled]="isCheckingRecurrence()" (click)="requestSavingsRecurrence(item, 'stop'); contributionActions.open = false">Detener recurrencia</button></li>
+                        }
                         <li>
                           <button class="text-error hover:bg-error/10" type="button" (click)="onRequestDeleteContribution(item); contributionActions.open = false">
                             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -704,6 +709,27 @@
       >
         Cerrar
       </button>
+    </div>
+  }
+  @if (selectedContributionForEditing(); as contribution) {
+    <div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="edit-contribution-title">
+      <div class="modal-box max-w-3xl p-6">
+        <h2 id="edit-contribution-title" class="mb-4 text-xl font-bold">{{ savingsRecurrenceForEditing() ? 'Editar recurrencia' : 'Editar aporte' }}</h2>
+        @if (savingsRecurrenceForEditing()) { <p class="mb-4 text-sm text-base-content/70">Los cambios reemplazarán este aporte y los siguientes, incluidas sus correcciones individuales. Los anteriores se conservarán.</p> }
+        @else if (contribution.recurrenceOccurrenceId) { <p class="mb-4 text-sm text-base-content/70">Los cambios afectan únicamente este aporte; la recurrencia continuará igual.</p> }
+        <app-savings-contribution-form [contributionToEdit]="contribution" [recurrenceToEdit]="savingsRecurrenceForEditing()" [editingGoalName]="contribution.goalName" (cancelled)="closeSavingsEdit()" (contributionSaved)="onContributionUpdated()" (recurrenceSaved)="onSavingsRecurrenceSaved()" />
+      </div>
+    </div>
+  }
+  @if (selectedSavingsForStopping(); as contribution) {
+    <div class="modal modal-open" role="alertdialog" aria-modal="true" aria-labelledby="stop-savings-title" aria-describedby="stop-savings-description">
+      <div class="modal-box max-w-md">
+        <h2 id="stop-savings-title" class="text-xl font-bold">Detener recurrencia</h2>
+        <p id="stop-savings-description" class="mt-3 text-sm text-base-content/70">Se eliminará este aporte de {{ contribution.goalName }} y los siguientes de la recurrencia. Los anteriores se conservarán.</p>
+        @if (stopRecurrenceErrorMessage(); as error) { <p class="mt-4 text-sm text-error" role="alert">{{ error }}</p> }
+        <div class="modal-action"><button class="btn btn-ghost" type="button" [disabled]="isStoppingRecurrence()" (click)="selectedSavingsForStopping.set(null)">Cancelar</button><button class="btn btn-primary" type="button" [disabled]="isStoppingRecurrence()" (click)="confirmStopSavingsRecurrence()">{{ isStoppingRecurrence() ? 'Deteniendo...' : 'Detener recurrencia' }}</button></div>
+      </div>
+      <button class="modal-backdrop" type="button" aria-label="Cerrar confirmación" [disabled]="isStoppingRecurrence()" (click)="selectedSavingsForStopping.set(null)">Cerrar</button>
     </div>
   }
   @if (selectedContributionForDeletion(); as contribution) {

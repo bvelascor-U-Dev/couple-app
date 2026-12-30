@@ -34,6 +34,11 @@ interface SavingsGoalProgressRow {
   partner_contributed: number | string;
   remaining_amount: number | string;
   percentage_achieved: number | string;
+  saved_to_date: number | string;
+  current_member_to_date: number | string;
+  partner_to_date: number | string;
+  remaining_to_date: number | string;
+  percentage_to_date: number | string;
 }
 
 interface SavingsContributionRow {
@@ -73,6 +78,9 @@ export class FinancialSavingsService {
   }
 
   private mapSavingsGoalProgressRowToModel(row: SavingsGoalProgressRow): SavingsGoalProgress {
+    if ([row.saved_to_date, row.current_member_to_date, row.partner_to_date, row.remaining_to_date, row.percentage_to_date].some((value) => value == null || !Number.isFinite(Number(value)))) {
+      throw new Error('SAVINGS_PROGRESS_MIGRATION_REQUIRED');
+    }
     return {
         goalId: row.goal_id,
         currencyCode: row.currency_code,
@@ -81,7 +89,12 @@ export class FinancialSavingsService {
         currentMemberContributed: String(row.current_member_contributed),
         partnerContributed: String(row.partner_contributed),
         remainingAmount: String(row.remaining_amount),
-        percentageAchieved: String(row.percentage_achieved)
+        percentageAchieved: String(row.percentage_achieved),
+        savedToDate: String(row.saved_to_date),
+        currentMemberToDate: String(row.current_member_to_date),
+        partnerToDate: String(row.partner_to_date),
+        remainingToDate: String(row.remaining_to_date),
+        percentageToDate: String(row.percentage_to_date),
     };
   }
 

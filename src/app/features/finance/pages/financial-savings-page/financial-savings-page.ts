@@ -1,7 +1,9 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, HostListener, inject, OnInit, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FinancialSavingsService } from '../../services/financial-savings.service';
 import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
+import { SavingsGoalForm } from '../../components/savings-goal-form/savings-goal-form';
+import { SavingsContributionForm } from '../../components/savings-contribution-form/savings-contribution-form';
 import type {
   SavingsGoal,
   SavingsGoalScope,
@@ -12,17 +14,25 @@ import type { CoupleSpaceOverview } from '../../../couple-space/models/couple-sp
 
 @Component({
   selector: 'app-financial-savings-page',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, SavingsGoalForm, SavingsContributionForm],
   templateUrl: './financial-savings-page.html',
 })
 export class FinancialSavingsPage implements OnInit {
   private readonly savingsService = inject(FinancialSavingsService);
   private readonly coupleSpaceService = inject(CoupleSpaceService);
+  private readonly host = inject(ElementRef<HTMLElement>);
   readonly goals = signal<SavingsGoal[]>([]);
   readonly progress = signal<SavingsGoalProgress[]>([]);
   readonly overview = signal<CoupleSpaceOverview | null>(null);
   readonly isLoading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly showCreateGoal = signal(false);
+  readonly goalToEdit = signal<SavingsGoal | null>(null);
+  readonly goalForContribution = signal<SavingsGoal | null>(null);
+  readonly pendingAction = signal<{ goal: SavingsGoal; action: 'archive' | 'unarchive' | 'delete' } | null>(null);
+  readonly isActing = signal(false);
+  readonly actionError = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
   readonly selectedScope = signal<SavingsGoalScope | 'all'>('all');
   readonly selectedStatus = signal<SavingsGoalStatus | 'all'>('all');
   readonly scopeOptions = [
@@ -47,12 +57,95 @@ export class FinancialSavingsPage implements OnInit {
       .map((goal) => {
         const progress = progressById.get(goal.id);
         const percentage = Number(progress?.percentageAchieved ?? 0);
-        return { goal, progress, percentage, barValue: Math.min(100, Math.max(0, percentage)) };
+        const percentageToDate = Number(progress?.percentageToDate ?? 0);
+        return { goal, progress, percentage, percentageToDate, barValue: Math.min(100, Math.max(0, percentage)), barValueToDate: Math.min(100, Math.max(0, percentageToDate)) };
       });
   });
 
   ngOnInit(): void {
     void this.loadGoals();
+  }
+
+  public async onGoalCreated(): Promise<void> {
+    const editing = this.goalToEdit() !== null;
+    this.showCreateGoal.set(false);
+    this.goalToEdit.set(null);
+    this.selectedScope.set('all');
+    this.selectedStatus.set('all');
+    this.successMessage.set(editing ? 'La meta se actualizó correctamente.' : 'La meta se creó correctamente.');
+    await this.loadGoals();
+  }
+
+  public canManageGoal(goal: SavingsGoal): boolean {
+    return goal.scope === 'shared' || goal.createdBy === this.overview()?.membership.userId;
+  }
+
+  public canContribute(goal: SavingsGoal): boolean {
+    return goal.status === 'active' && this.canManageGoal(goal);
+  }
+
+  public openEdit(goal: SavingsGoal): void {
+    if (!this.canManageGoal(goal)) return;
+    this.successMessage.set(null);
+    this.goalToEdit.set(goal);
+    this.showCreateGoal.set(true);
+  }
+
+  public closeGoalForm(): void {
+    this.showCreateGoal.set(false);
+    this.goalToEdit.set(null);
+  }
+
+  public requestAction(goal: SavingsGoal, action: 'archive' | 'unarchive' | 'delete'): void {
+    if (!this.canManageGoal(goal)) return;
+    this.successMessage.set(null);
+    this.actionError.set(null);
+    this.pendingAction.set({ goal, action });
+  }
+
+  public async confirmAction(): Promise<void> {
+    const pending = this.pendingAction();
+    if (!pending || this.isActing() || !this.canManageGoal(pending.goal)) return;
+    this.isActing.set(true);
+    this.actionError.set(null);
+    try {
+      const { goal, action } = pending;
+      if (action === 'delete') {
+        await this.savingsService.deleteSavingsGoal(goal.id);
+      } else {
+        await this.savingsService.updateSavingsGoal(goal.id, {
+          name: goal.name,
+          targetAmount: Number(goal.targetAmount),
+          targetDate: goal.targetDate,
+          visibility: goal.visibility,
+          status: action === 'unarchive' ? 'active' : 'archived',
+        });
+      }
+      this.pendingAction.set(null);
+      this.successMessage.set(action === 'delete' ? 'La meta se eliminó correctamente.' : action === 'unarchive' ? 'La meta se desarchivó correctamente.' : 'La meta se archivó correctamente.');
+      await this.loadGoals();
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      this.actionError.set(pending.action === 'delete' && code === '23503'
+        ? 'Esta meta tiene aportes o recurrencias asociadas y no se puede eliminar. Puedes archivarla para conservar su historial.'
+        : 'No fue posible completar la acción. Inténtalo nuevamente.');
+    } finally {
+      this.isActing.set(false);
+    }
+  }
+
+  public async onContributionSaved(): Promise<void> {
+    this.goalForContribution.set(null);
+    this.successMessage.set('El aporte se registró correctamente.');
+    await this.loadGoals();
+  }
+
+  @HostListener('document:click', ['$event'])
+  public closeMenus(event: MouseEvent): void {
+    if (!(event.target instanceof Node)) return;
+    (this.host.nativeElement as HTMLElement).querySelectorAll<HTMLDetailsElement>('details[data-goal-actions][open]').forEach((menu) => {
+      if (!menu.contains(event.target as Node)) menu.open = false;
+    });
   }
 
   public async loadGoals(): Promise<void> {
@@ -74,8 +167,10 @@ export class FinancialSavingsPage implements OnInit {
         goals.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)),
       );
       this.progress.set(progress);
-    } catch {
-      this.errorMessage.set('No fue posible cargar tus metas de ahorro. Inténtalo nuevamente.');
+    } catch (error) {
+      this.errorMessage.set(error instanceof Error && error.message === 'SAVINGS_PROGRESS_MIGRATION_REQUIRED'
+        ? 'No fue posible cargar el avance actualizado de las metas. La base de datos necesita actualizarse.'
+        : 'No fue posible cargar tus metas de ahorro. Inténtalo nuevamente.');
     } finally {
       this.isLoading.set(false);
     }

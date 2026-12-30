@@ -113,6 +113,7 @@ export class FinancialSavingsRecurrenceService {
         const { data, error } = await this.supabase
             .from('recurrence_occurrences')
             .select(`
+                scheduled_date,
                 schedule:recurrence_schedules (
                     id, frequency_unit, interval_count, week_days, day_of_month,
                     month_of_year, start_date, end_date, is_active,
@@ -126,14 +127,15 @@ export class FinancialSavingsRecurrenceService {
             throw error;
         }
 
-        const result = data as unknown as { schedule: SavingsRecurrenceScheduleRow | null } | null;
-        if (!result?.schedule?.template) {
+        const result = data as unknown as { scheduled_date: string; schedule: SavingsRecurrenceScheduleRow | null } | null;
+        if (!result?.schedule?.template || !result.scheduled_date) {
             throw new Error('The savings recurrence schedule or template could not be found.');
         }
 
         const row = result.schedule;
         const template = row.template!;
         return {
+            selectedDate: result.scheduled_date,
             id: row.id,
             frequencyUnit: row.frequency_unit,
             intervalCount: row.interval_count,

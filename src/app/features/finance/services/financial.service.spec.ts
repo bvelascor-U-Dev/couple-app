@@ -186,6 +186,8 @@ describe('FinancialService', () => {
 
   it('should retrieve financial activity for the requested member and map related names', async () => {
     const activityRow = {
+      entry_type: 'transaction',
+      movement_type: 'expense',
       id: 'transaction-1',
       couple_space_id: 'couple-space-1',
       created_by: 'user-2',
@@ -201,8 +203,8 @@ describe('FinancialService', () => {
       created_at: '2026-11-04T12:00:00.000Z',
       updated_at: '2026-11-04T12:00:00.000Z',
       recurrence_occurrence_id: 'occurrence-1',
-      category: { name: 'Alimentación' },
-      subcategory: null,
+      category_name: 'Alimentación',
+      subcategory_name: null,
     };
     const queryResult = Promise.resolve({
       data: [activityRow],
@@ -242,6 +244,7 @@ describe('FinancialService', () => {
     ).resolves.toEqual({
       items: [
         {
+          entryType: 'transaction',
           id: 'transaction-1',
           coupleSpaceId: 'couple-space-1',
           createdBy: 'user-2',
@@ -265,7 +268,7 @@ describe('FinancialService', () => {
     });
 
     expect(requireAuthenticatedUserId).toHaveBeenCalledTimes(1);
-    expect(from).toHaveBeenCalledWith('financial_transactions');
+    expect(from).toHaveBeenCalledWith('financial_activity_feed');
     expect(activityQuery.eq).toHaveBeenCalledWith('couple_space_id', 'couple-space-1');
     expect(activityQuery.gte).toHaveBeenCalledWith('effective_date', '2026-11-01');
     expect(activityQuery.lte).toHaveBeenCalledWith('effective_date', '2026-11-30');
@@ -315,7 +318,7 @@ describe('FinancialService', () => {
     ).resolves.toEqual({ items: [], totalCount: 43 });
 
     expect(activityQuery.eq).toHaveBeenCalledWith('created_by', 'user-1');
-    expect(activityQuery.eq).toHaveBeenCalledWith('transaction_type', 'expense');
+    expect(activityQuery.eq).toHaveBeenCalledWith('movement_type', 'expense');
     expect(activityQuery.eq).toHaveBeenCalledWith('subcategory_id', 'subcategory-1');
     expect(activityQuery.eq).toHaveBeenCalledWith('is_small_expense', true);
     expect(activityQuery.in).toHaveBeenCalledWith('category_id', ['category-1', 'category-2']);
@@ -327,6 +330,7 @@ describe('FinancialService', () => {
       data: {
         income_total: '4000000.0000',
         expense_total: '25000.0000',
+        savings_total: '0',
         balance: '3975000.0000',
       },
       error: null,
@@ -348,6 +352,7 @@ describe('FinancialService', () => {
     ).resolves.toEqual({
       incomeTotal: '4000000.0000',
       expenseTotal: '25000.0000',
+      savingsTotal: '0',
       balance: '3975000.0000',
     });
 

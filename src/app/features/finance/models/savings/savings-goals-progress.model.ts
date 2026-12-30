@@ -7,4 +7,9 @@ export interface SavingsGoalProgress {
   partnerContributed: string;
   remainingAmount: string;
   percentageAchieved: string;
+  savedToDate: string;
+  currentMemberToDate: string;
+  partnerToDate: string;
+  remainingToDate: string;
+  percentageToDate: string;
 }
