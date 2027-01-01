@@ -80,6 +80,9 @@ describe('FinancialRecurrenceService', () => {
       p_concept: 'Arriendo',
       p_expense_scope: 'shared',
       p_is_small_expense: false,
+      p_investment_id: null,
+      p_investment_entry_type: null,
+      p_clear_investment: false,
     });
   });
 
@@ -111,7 +114,7 @@ describe('FinancialRecurrenceService', () => {
     );
   });
 
-  it('should load the schedule and its template amount for an occurrence', async () => {
+  it('should load the schedule and its template amount and investment relationship for an occurrence', async () => {
     const single = vi.fn().mockResolvedValue({
       data: {
         schedule: {
@@ -124,7 +127,11 @@ describe('FinancialRecurrenceService', () => {
           start_date: '2028-01-31',
           end_date: null,
           is_active: true,
-          template: { amount: 200000 },
+          template: {
+            amount: 200000,
+            investment_id: 'investment-1',
+            investment_entry_type: 'loan_payment',
+          },
         },
       },
       error: null,
@@ -143,9 +150,15 @@ describe('FinancialRecurrenceService', () => {
       startDate: '2028-01-31',
       endDate: null,
       isActive: true,
-      template: { amount: '200000' },
+      template: {
+        amount: '200000',
+        investmentId: 'investment-1',
+        investmentEntryType: 'loan_payment',
+      },
     });
     expect(from).toHaveBeenCalledWith('recurrence_occurrences');
+    expect(select).toHaveBeenCalledWith(expect.stringContaining('investment_id'));
+    expect(select).toHaveBeenCalledWith(expect.stringContaining('investment_entry_type'));
     expect(eq).toHaveBeenCalledWith('id', 'occurrence-1');
   });
 
@@ -169,6 +182,8 @@ describe('FinancialRecurrenceService', () => {
       p_concept: 'Arriendo',
       p_expense_scope: 'shared',
       p_is_small_expense: false,
+      p_investment_id: null,
+      p_investment_entry_type: null,
     });
     expect(from).not.toHaveBeenCalled();
   });

@@ -4,8 +4,16 @@ import { AuthService } from '../../auth/services/auth.service';
 import {
   RecurrenceFrequencyUnit,
   RecurringTransactionInput,
+  RecurringTransactionUpdateInput,
 } from '../models/recurrence/recurring-transaction.input';
 import { RecurrenceSchedule } from '../models/recurrence/recurrence-schedule.model';
+import type { InvestmentEntryType } from '../models/investments/investment-transaction-link.model';
+
+interface RecurringTransactionTemplateRow {
+  amount: number | string;
+  investment_id: string | null;
+  investment_entry_type: InvestmentEntryType | null;
+}
 
 interface RecurrenceScheduleRow {
   id: string;
@@ -42,6 +50,8 @@ export class FinancialRecurrenceService {
       p_concept: input.concept ?? null,
       p_expense_scope: input.expenseScope ?? null,
       p_is_small_expense: input.isSmallExpense ?? false,
+      p_investment_id: input.investmentId ?? null,
+      p_investment_entry_type: input.investmentEntryType ?? null,
     });
 
     if (error) {
@@ -57,7 +67,7 @@ export class FinancialRecurrenceService {
 
   public async updateRecurringTransaction(
     recurrenceOccurrenceId: string,
-    input: RecurringTransactionInput,
+    input: RecurringTransactionUpdateInput,
   ): Promise<string> {
     this.authService.requireAuthenticatedUserId();
 
@@ -76,6 +86,9 @@ export class FinancialRecurrenceService {
       p_concept: input.concept ?? null,
       p_expense_scope: input.expenseScope ?? null,
       p_is_small_expense: input.isSmallExpense ?? false,
+      p_investment_id: input.investmentId ?? null,
+      p_investment_entry_type: input.investmentEntryType ?? null,
+      p_clear_investment: input.clearInvestment ?? false,
     });
 
     if (error) {
@@ -110,7 +123,7 @@ export class FinancialRecurrenceService {
   }
 
   private mapRecurrenceSchedule(
-    row: RecurrenceScheduleRow & { template: { amount: string | number } },
+    row: RecurrenceScheduleRow & { template: RecurringTransactionTemplateRow },
   ): RecurrenceSchedule {
     return {
       id: row.id,
@@ -122,7 +135,11 @@ export class FinancialRecurrenceService {
       startDate: row.start_date,
       endDate: row.end_date,
       isActive: row.is_active,
-      template: { amount: String(row.template.amount) },
+      template: {
+        amount: String(row.template.amount),
+        investmentId: row.template.investment_id,
+        investmentEntryType: row.template.investment_entry_type,
+      },
     };
   }
 
@@ -147,7 +164,11 @@ export class FinancialRecurrenceService {
           start_date,
           end_date,
           is_active,
-          template:recurring_transaction_templates (amount)
+          template:recurring_transaction_templates (
+            amount,
+            investment_id,
+            investment_entry_type
+          )
         )
       `,
       )
@@ -161,7 +182,7 @@ export class FinancialRecurrenceService {
     const result = data as unknown as {
       schedule:
         | (RecurrenceScheduleRow & {
-            template: { amount: string | number } | null;
+            template: RecurringTransactionTemplateRow | null;
           })
         | null;
     };

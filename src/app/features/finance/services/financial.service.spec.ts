@@ -57,6 +57,8 @@ describe('FinancialService', () => {
       concept: null,
       expense_scope: 'shared',
       is_small_expense: false,
+      investment_id: null,
+      investment_entry_type: null,
       created_at: '2026-10-31T12:00:00.000Z',
       updated_at: '2026-10-31T12:00:00.000Z',
     };
@@ -90,6 +92,8 @@ describe('FinancialService', () => {
       concept: null,
       expenseScope: 'shared',
       isSmallExpense: false,
+      investmentId: null,
+      investmentEntryType: null,
       createdAt: '2026-10-31T12:00:00.000Z',
       updatedAt: '2026-10-31T12:00:00.000Z',
     });
@@ -105,6 +109,8 @@ describe('FinancialService', () => {
       concept: null,
       expense_scope: 'shared',
       is_small_expense: false,
+      investment_id: null,
+      investment_entry_type: null,
     });
   });
 
@@ -122,6 +128,8 @@ describe('FinancialService', () => {
       concept: 'Mercado actualizado',
       expense_scope: 'shared',
       is_small_expense: false,
+      investment_id: 'investment-1',
+      investment_entry_type: 'loan_payment',
       created_at: '2026-11-01T12:00:00.000Z',
       updated_at: '2026-11-06T12:00:00.000Z',
     };
@@ -149,6 +157,8 @@ describe('FinancialService', () => {
         id: 'transaction-1',
         categoryId: 'category-2',
         amount: '30000.0000',
+        investmentId: 'investment-1',
+        investmentEntryType: 'loan_payment',
         updatedAt: '2026-11-06T12:00:00.000Z',
       }),
     );
@@ -200,6 +210,9 @@ describe('FinancialService', () => {
       concept: 'Mercado semanal',
       expense_scope: 'shared',
       is_small_expense: false,
+      investment_id: 'investment-1',
+      investment_entry_type: 'loan_payment',
+      savings_funded_amount: 10000,
       created_at: '2026-11-04T12:00:00.000Z',
       updated_at: '2026-11-04T12:00:00.000Z',
       recurrence_occurrence_id: 'occurrence-1',
@@ -257,6 +270,9 @@ describe('FinancialService', () => {
           concept: 'Mercado semanal',
           expenseScope: 'shared',
           isSmallExpense: false,
+          investmentId: 'investment-1',
+          investmentEntryType: 'loan_payment',
+          savingsFundedAmount: '10000',
           createdAt: '2026-11-04T12:00:00.000Z',
           updatedAt: '2026-11-04T12:00:00.000Z',
           recurrenceOccurrenceId: 'occurrence-1',
@@ -368,5 +384,57 @@ describe('FinancialService', () => {
       p_is_small_expense: true,
     });
     expect(single).toHaveBeenCalledTimes(1);
+  });
+
+  it('should load only the selected investment movements for its history', async () => {
+    const result = Promise.resolve({ data: [{
+      entry_type: 'transaction',
+      movement_type: 'income',
+      id: 'return-1',
+      couple_space_id: 'space-1',
+      created_by: 'user-1',
+      amount: '250000.0000',
+      currency_code: 'COP',
+      effective_date: '2026-12-28',
+      concept: 'Retorno del negocio',
+      category_id: 'category-1',
+      category_name: 'Inversiones',
+      subcategory_id: null,
+      subcategory_name: null,
+      expense_scope: null,
+      is_small_expense: false,
+      investment_id: 'investment-1',
+      investment_entry_type: 'return',
+      savings_funded_amount: 0,
+      goal_id: null,
+      goal_name: null,
+      goal_scope: null,
+      recurrence_occurrence_id: null,
+      created_at: '2026-12-28T12:00:00Z',
+      updated_at: '2026-12-28T12:00:00Z',
+    }], error: null });
+    const query = {
+      eq: vi.fn(),
+      order: vi.fn(),
+      range: vi.fn(),
+      then: result.then.bind(result),
+    };
+    query.eq.mockReturnValue(query);
+    query.order.mockReturnValue(query);
+    query.range.mockReturnValue(query);
+    from.mockReturnValue({ select: vi.fn().mockReturnValue(query) });
+
+    const items = await service.getInvestmentActivity(' investment-1 ');
+
+    expect(from).toHaveBeenCalledWith('financial_activity_feed');
+    expect(query.eq).toHaveBeenCalledWith('investment_id', 'investment-1');
+    expect(query.eq).toHaveBeenCalledWith('entry_type', 'transaction');
+    expect(query.range).toHaveBeenCalledWith(0, 499);
+    expect(items).toEqual([expect.objectContaining({
+      id: 'return-1',
+      amount: '250000.0000',
+      investmentId: 'investment-1',
+      investmentEntryType: 'return',
+    })]);
   });
 });
