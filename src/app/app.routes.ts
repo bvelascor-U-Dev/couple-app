@@ -60,6 +60,10 @@ export const routes: Routes = [
             {
               path: 'savings',
               loadComponent: () => import('./features/finance/pages/financial-savings-page/financial-savings-page').then((m) => m.FinancialSavingsPage),
+            },
+            {
+              path: 'investments',
+              loadComponent: () => import('./features/finance/pages/financial-investments-page/financial-investments-page').then((m) => m.FinancialInvestmentsPage),
             }
           ]
 

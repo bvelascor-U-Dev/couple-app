@@ -1,0 +1,116 @@
+<form [formGroup]="investmentForm" (ngSubmit)="onSave()" novalidate
+  class="mx-auto max-w-3xl space-y-6 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-7">
+  <header>
+    <h3 class="text-xl font-bold text-base-content">{{ isEditing() ? 'Editar inversión' : 'Crear inversión' }}</h3>
+    <p class="mt-1 text-sm text-base-content/60">
+      {{ isEditing() ? 'Actualiza los datos de la inversión.' : 'Registra la inversión y de dónde proviene su capital inicial.' }}
+    </p>
+  </header>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label for="investment-name" class="mb-1 block text-sm font-semibold">Nombre *</label>
+      <input id="investment-name" class="input input-bordered w-full" formControlName="name" maxlength="120" placeholder="Ej. Negocio familiar" />
+      @if (investmentForm.controls.name.touched && investmentForm.controls.name.invalid) {
+        <p class="mt-1 text-xs text-error">Ingresa un nombre de hasta 120 caracteres.</p>
+      }
+    </div>
+    <div>
+      <label for="investment-date" class="mb-1 block text-sm font-semibold">Fecha de inicio *</label>
+      <input id="investment-date" type="date" class="input input-bordered w-full" formControlName="startDate" [max]="today" />
+      @if (investmentForm.controls.startDate.touched && investmentForm.controls.startDate.invalid) {
+        <p class="mt-1 text-xs text-error">Elige una fecha válida hasta hoy.</p>
+      }
+    </div>
+    <div>
+      <label for="investment-description" class="mb-1 block text-sm font-semibold">Descripción (opcional)</label>
+      <textarea id="investment-description" class="textarea textarea-bordered w-full" formControlName="description" maxlength="1000" rows="2" placeholder="Breve descripción de la inversión"></textarea>
+    </div>
+    <fieldset>
+      <legend class="mb-1 text-sm font-semibold">Alcance *</legend>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex items-center gap-2 rounded-xl border border-base-300 px-3 py-2 text-sm has-checked:border-[#0F766E] has-checked:bg-[#0F766E]/10 has-checked:text-[#0F766E] has-disabled:opacity-60">
+          <input class="radio radio-sm" type="radio" formControlName="scope" value="personal" /> Personal
+        </label>
+        <label class="flex items-center gap-2 rounded-xl border border-base-300 px-3 py-2 text-sm has-checked:border-[#0F766E] has-checked:bg-[#0F766E]/10 has-checked:text-[#0F766E] has-disabled:opacity-60">
+          <input class="radio radio-sm" type="radio" formControlName="scope" value="shared" /> Compartida
+        </label>
+      </div>
+      @if (isEditing()) {
+        <p class="mt-1 text-xs text-base-content/60">El alcance no se puede cambiar después de crear la inversión.</p>
+      }
+    </fieldset>
+  </div>
+
+  @if (!isEditing()) {
+    <section class="space-y-3 border-t border-base-300 pt-5" aria-labelledby="investment-capital-heading">
+      <div>
+        <h4 id="investment-capital-heading" class="text-base font-bold">Capital inicial</h4>
+        <p class="text-xs text-base-content/60">Puedes combinar varias fuentes. Selecciona al menos una.</p>
+      </div>
+
+      <div class="grid items-center gap-3 rounded-xl border border-base-300 p-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <label class="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" class="checkbox checkbox-sm border-[#0F766E] checked:border-[#0F766E] checked:bg-[#0F766E]" formControlName="useOwnMoney" /> Dinero propio
+        </label>
+        @if (investmentForm.controls.useOwnMoney.value) {
+          <label for="investment-own-amount" class="sr-only">Monto de dinero propio</label>
+          <app-currency-amount-input inputId="investment-own-amount" [currencyCode]="currencyCode()" formControlName="ownAmount" />
+        }
+      </div>
+
+      <div class="grid items-center gap-3 rounded-xl border border-base-300 p-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <label class="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" class="checkbox checkbox-sm border-[#0F766E] checked:border-[#0F766E] checked:bg-[#0F766E]" formControlName="useLoan" /> Préstamo
+        </label>
+        @if (investmentForm.controls.useLoan.value) {
+          <label for="investment-loan-amount" class="sr-only">Monto del préstamo</label>
+          <app-currency-amount-input inputId="investment-loan-amount" [currencyCode]="currencyCode()" formControlName="financedAmount" />
+        }
+      </div>
+
+      <div class="rounded-xl border border-base-300 p-3">
+        <label class="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" class="checkbox checkbox-sm border-[#0F766E] checked:border-[#0F766E] checked:bg-[#0F766E]" formControlName="useSavings" /> Desde una meta de ahorro
+        </label>
+        @if (investmentForm.controls.useSavings.value) {
+          <div class="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+            <select class="select select-bordered w-full" formControlName="savingsGoalId" aria-label="Meta de ahorro">
+              <option value="">Selecciona una meta</option>
+              @for (item of availableGoals(); track item.goal.id) {
+                <option [value]="item.goal.id">{{ item.goal.name }} ({{ item.availableAmount.toLocaleString('es-CO') }} {{ item.goal.currencyCode }} disponibles)</option>
+              }
+            </select>
+            <div>
+              <label for="investment-savings-amount" class="sr-only">Monto desde la meta de ahorro</label>
+              <app-currency-amount-input inputId="investment-savings-amount" [currencyCode]="currencyCode()" formControlName="savingsAmount" />
+            </div>
+          </div>
+          <p class="mt-2 text-xs text-base-content/60">El dinero debe estar disponible en la meta en la fecha de inicio.</p>
+          @if (isLoadingGoals()) {
+            <p class="mt-1 text-xs text-base-content/60">Cargando metas…</p>
+          } @else if (goalsErrorMessage(); as error) {
+            <p class="mt-1 text-xs text-error" role="alert">{{ error }}</p>
+            <button type="button" class="mt-1 text-xs font-semibold text-[#0F766E] underline" (click)="loadSavingsGoals()">Reintentar</button>
+          } @else if (availableGoals().length === 0) {
+            <p class="mt-1 text-xs text-base-content/60">No hay metas con saldo disponible para retirar.</p>
+          }
+        }
+      </div>
+    </section>
+  } @else {
+    <p class="rounded-xl border border-[#99D8D2] bg-[#E7F5F3] p-3 text-sm text-[#0F766E]">
+      Para añadir o corregir capital, utiliza las acciones de aportes de la inversión.
+    </p>
+  }
+
+  @if (saveErrorMessage(); as error) {
+    <p class="text-sm text-error" role="alert">{{ error }}</p>
+  }
+  <div class="flex flex-wrap justify-between gap-3 border-t border-base-300 pt-5">
+    <button type="button" class="btn btn-ghost rounded-xl" [disabled]="isSaving()" (click)="onCancel()">Cancelar</button>
+    <button type="submit" class="btn rounded-xl border-[#0F766E] bg-[#0F766E] text-white hover:border-[#115E59] hover:bg-[#115E59]" [disabled]="isSaving() || (investmentForm.controls.useSavings.value && isLoadingGoals())">
+      {{ isSaving() ? 'Guardando…' : isEditing() ? 'Guardar cambios' : 'Crear inversión' }}
+    </button>
+  </div>
+</form>
