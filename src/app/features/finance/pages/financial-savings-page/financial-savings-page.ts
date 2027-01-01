@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, HostListener, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, HostListener, inject, OnInit, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FinancialSavingsService } from '../../services/financial-savings.service';
 import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
@@ -21,6 +21,8 @@ export class FinancialSavingsPage implements OnInit {
   private readonly savingsService = inject(FinancialSavingsService);
   private readonly coupleSpaceService = inject(CoupleSpaceService);
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly destroyRef = inject(DestroyRef);
+  private successMessageTimeout: ReturnType<typeof setTimeout> | null = null;
   readonly goals = signal<SavingsGoal[]>([]);
   readonly progress = signal<SavingsGoalProgress[]>([]);
   readonly overview = signal<CoupleSpaceOverview | null>(null);
@@ -63,6 +65,9 @@ export class FinancialSavingsPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      if (this.successMessageTimeout !== null) clearTimeout(this.successMessageTimeout);
+    });
     void this.loadGoals();
   }
 
@@ -72,7 +77,7 @@ export class FinancialSavingsPage implements OnInit {
     this.goalToEdit.set(null);
     this.selectedScope.set('all');
     this.selectedStatus.set('all');
-    this.successMessage.set(editing ? 'La meta se actualizó correctamente.' : 'La meta se creó correctamente.');
+    this.showSuccessMessage(editing ? 'La meta se actualizó correctamente.' : 'La meta se creó correctamente.');
     await this.loadGoals();
   }
 
@@ -122,7 +127,7 @@ export class FinancialSavingsPage implements OnInit {
         });
       }
       this.pendingAction.set(null);
-      this.successMessage.set(action === 'delete' ? 'La meta se eliminó correctamente.' : action === 'unarchive' ? 'La meta se desarchivó correctamente.' : 'La meta se archivó correctamente.');
+      this.showSuccessMessage(action === 'delete' ? 'La meta se eliminó correctamente.' : action === 'unarchive' ? 'La meta se desarchivó correctamente.' : 'La meta se archivó correctamente.');
       await this.loadGoals();
     } catch (error) {
       const code = (error as { code?: string } | null)?.code;
@@ -136,8 +141,17 @@ export class FinancialSavingsPage implements OnInit {
 
   public async onContributionSaved(): Promise<void> {
     this.goalForContribution.set(null);
-    this.successMessage.set('El aporte se registró correctamente.');
+    this.showSuccessMessage('El aporte se registró correctamente.');
     await this.loadGoals();
+  }
+
+  private showSuccessMessage(message: string): void {
+    if (this.successMessageTimeout !== null) clearTimeout(this.successMessageTimeout);
+    this.successMessage.set(message);
+    this.successMessageTimeout = setTimeout(() => {
+      this.successMessage.set(null);
+      this.successMessageTimeout = null;
+    }, 5000);
   }
 
   @HostListener('document:click', ['$event'])

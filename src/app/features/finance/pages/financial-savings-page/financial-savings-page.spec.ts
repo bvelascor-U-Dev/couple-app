@@ -59,4 +59,26 @@ describe('FinancialSavingsPage', () => {
     expect(page.pendingAction()).not.toBeNull();
     expect(page.actionError()).toContain('no se puede eliminar');
   });
+
+  it('keeps the newest success message for five seconds', async () => {
+    const fixture = TestBed.createComponent(FinancialSavingsPage);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
+    const page = fixture.componentInstance;
+    vi.useFakeTimers();
+    try {
+      await page.onGoalCreated();
+      expect(page.successMessage()).toContain('se creó correctamente');
+      vi.advanceTimersByTime(3000);
+      await page.onContributionSaved();
+      expect(page.successMessage()).toContain('aporte');
+      vi.advanceTimersByTime(2000);
+      expect(page.successMessage()).toContain('aporte');
+      vi.advanceTimersByTime(3000);
+      expect(page.successMessage()).toBeNull();
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
 });

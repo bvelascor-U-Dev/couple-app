@@ -106,9 +106,13 @@ export class FinacialBudgetsPage implements OnInit {
   }
 
   public async onBudgetSaved(): Promise<void> {
+    const wasEditing = this.selectedBudgetForEditing() !== null;
     this.isCreatingBudget.set(false);
     this.selectedBudgetForEditing.set(null);
     await this.loadBudgets();
+    this.showActionSuccessMessage(wasEditing
+      ? 'El presupuesto se actualizó correctamente.'
+      : 'El presupuesto se creó correctamente.');
   }
 
   public async changeMonth(direction: -1 | 1): Promise<void> {
@@ -177,7 +181,7 @@ export class FinacialBudgetsPage implements OnInit {
     this.successMessageTimeout = setTimeout(() => {
       this.actionSuccessMessage.set(null);
       this.successMessageTimeout = null;
-    }, 3000);
+    }, 5000);
   }
 
 }
