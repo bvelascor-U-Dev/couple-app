@@ -1,7 +1,9 @@
+import type { InvestmentTransactionLink } from '../investments/investment-transaction-link.model';
+
 export type TransactionType = 'income' | 'expense';
 export type ExpenseScope = 'personal' | 'shared';
 
-export interface FinancialTransaction {
+export interface FinancialTransaction extends InvestmentTransactionLink {
   id: string;
   coupleSpaceId: string;
   createdBy: string;

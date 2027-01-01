@@ -1,4 +1,9 @@
-import { RecurrenceFrequencyUnit } from "./recurring-transaction.input";
+import type { InvestmentTransactionLink } from '../investments/investment-transaction-link.model';
+import type { RecurrenceFrequencyUnit } from './recurring-transaction.input';
+
+export interface RecurrenceTransactionTemplate extends InvestmentTransactionLink {
+  amount: string;
+}
 
 export interface RecurrenceSchedule {
   id: string;
@@ -11,7 +16,5 @@ export interface RecurrenceSchedule {
   endDate: string | null;
   isActive: boolean;
 
-  template: {
-    amount: string;
-  };
+  template: RecurrenceTransactionTemplate;
 }
