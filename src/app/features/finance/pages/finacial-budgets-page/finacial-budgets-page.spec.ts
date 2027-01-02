@@ -108,6 +108,7 @@ describe('FinacialBudgetsPage', () => {
     expect(component.selectedBudgetForEditing()).toBeNull();
     expect(getBudgets).toHaveBeenCalledTimes(1);
     expect(getMonthlyBudgetProgress).toHaveBeenCalledTimes(1);
+    expect(component.actionSuccessMessage()).toContain('se actualizó correctamente');
   });
 
   it('should require deletion confirmation, retain errors for retry and refresh on success', async () => {
@@ -134,7 +135,9 @@ describe('FinacialBudgetsPage', () => {
       expect(component.selectedBudgetForDeletion()).toBeNull();
       expect(getBudgets).toHaveBeenCalledTimes(1);
       expect(component.actionSuccessMessage()).toContain('se eliminó correctamente');
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(4999);
+      expect(component.actionSuccessMessage()).toContain('se eliminó correctamente');
+      vi.advanceTimersByTime(1);
       expect(component.actionSuccessMessage()).toBeNull();
     } finally {
       vi.useRealTimers();

@@ -44,6 +44,7 @@ export class SavingsGoalForm implements OnInit {
       Validators.min(0.0001),
     ]),
     targetDate: new FormControl('', { nonNullable: true }),
+    openingAmount: new FormControl<number | null>(null, [Validators.min(0)]),
     scope: new FormControl<SavingsGoalScope>('personal', { nonNullable: true }),
     visibility: new FormControl<SavingsGoalVisibility>('couple', { nonNullable: true }),
   });
@@ -80,7 +81,8 @@ export class SavingsGoalForm implements OnInit {
       return;
     }
 
-    const { name, targetAmount, targetDate, scope, visibility } = this.goalForm.getRawValue();
+    const { name, targetAmount, targetDate, openingAmount, scope, visibility } =
+      this.goalForm.getRawValue();
     const trimmedName = name.trim();
     if (!trimmedName) {
       this.goalForm.controls.name.setErrors({ required: true });
@@ -94,6 +96,13 @@ export class SavingsGoalForm implements OnInit {
     }
 
     const goal = this.goalToEdit();
+    const initialAmount = openingAmount ?? 0;
+    if (!goal && (!Number.isFinite(initialAmount) || initialAmount < 0)) {
+      this.goalForm.controls.openingAmount.setErrors({ invalidAmount: true });
+      this.goalForm.controls.openingAmount.markAsTouched();
+      return;
+    }
+
     const fields = {
       name: trimmedName,
       targetAmount,
@@ -106,7 +115,11 @@ export class SavingsGoalForm implements OnInit {
     try {
       const saved = goal
         ? await this.savingsService.updateSavingsGoal(goal.id, fields)
-        : await this.savingsService.createSavingsGoal({ ...fields, scope });
+        : await this.savingsService.createSavingsGoal({
+            ...fields,
+            scope,
+            openingAmount: initialAmount,
+          });
       this.goalSaved.emit(saved);
     } catch {
       this.saveErrorMessage.set('No fue posible guardar la meta. Inténtalo nuevamente.');

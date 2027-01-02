@@ -7,6 +7,7 @@ export interface FinancialTransactionActivity extends FinancialTransaction {
   categoryName: string;
   subcategoryName: string | null;
   recurrenceOccurrenceId: string | null;
+  savingsFundedAmount?: string;
 }
 
 export interface SavingsContributionActivity extends SavingsContribution {

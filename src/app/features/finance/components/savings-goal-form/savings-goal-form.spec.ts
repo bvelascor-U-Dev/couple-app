@@ -21,7 +21,7 @@ describe('SavingsGoalForm', () => {
     create.mockResolvedValue({ id: 'g' });
     const emit = vi.spyOn(form.goalSaved, 'emit');
     await form.onSave();
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Viaje', scope: 'shared', visibility: 'couple', status: 'active' }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Viaje', scope: 'shared', visibility: 'couple', status: 'active', openingAmount: 0 }));
     expect(emit).toHaveBeenCalledWith({ id: 'g' });
   });
 
@@ -32,8 +32,42 @@ describe('SavingsGoalForm', () => {
     const form = fixture.componentInstance;
     expect(form.goalForm.controls.scope.disabled).toBe(true);
     expect(form.goalForm.controls.targetAmount.value).toBe(500);
+    expect(fixture.nativeElement.querySelector('#goal-opening-amount')).toBeNull();
     update.mockResolvedValue({ id: 'g' });
     await form.onSave();
     expect(update).toHaveBeenCalledWith('g', expect.objectContaining({ visibility: 'private', status: 'archived' }));
+    expect(update.mock.calls[0][1]).not.toHaveProperty('openingAmount');
+  });
+
+  it('sends the optional opening balance when creating a goal', async () => {
+    const fixture = TestBed.createComponent(SavingsGoalForm);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#goal-opening-amount')).not.toBeNull();
+    const form = fixture.componentInstance;
+    form.goalForm.patchValue({ name: 'Viaje', targetAmount: 10000000, openingAmount: 5000000 });
+    create.mockResolvedValue({ id: 'g' });
+
+    await form.onSave();
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      targetAmount: 10000000,
+      openingAmount: 5000000,
+    }));
+  });
+
+  it('rejects negative and non-finite opening balances before saving', async () => {
+    const fixture = TestBed.createComponent(SavingsGoalForm);
+    fixture.detectChanges();
+    const form = fixture.componentInstance;
+    form.goalForm.patchValue({ name: 'Viaje', targetAmount: 1000 });
+
+    for (const openingAmount of [-1, NaN, Infinity]) {
+      form.goalForm.controls.openingAmount.setValue(openingAmount);
+      await form.onSave();
+      expect(form.goalForm.controls.openingAmount.invalid).toBe(true);
+      expect(form.goalForm.controls.openingAmount.touched).toBe(true);
+    }
+
+    expect(create).not.toHaveBeenCalled();
   });
 });

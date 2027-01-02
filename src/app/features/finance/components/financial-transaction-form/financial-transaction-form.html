@@ -249,6 +249,79 @@
           </section>
         }
 
+        <section class="overflow-hidden rounded-xl border border-[#0F766E]/25 bg-white" aria-label="Relación con una inversión">
+          <label class="flex cursor-pointer items-center justify-between gap-4 bg-[#0F766E]/5 px-4 py-3">
+            <span class="flex items-center gap-2 text-sm font-semibold text-[#1E293B]">
+              <svg class="h-4 w-4 text-[#0F766E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 17 6-6 4 4 8-8" />
+                <path d="M15 7h6v6" />
+              </svg>
+              Vincular a una inversión
+            </span>
+            <input
+              type="checkbox"
+              class="toggle toggle-sm border-[#0F766E] checked:bg-[#0F766E]"
+              [checked]="isInvestmentLinkEnabled()"
+              (change)="onInvestmentLinkToggle($any($event.target).checked)"
+              aria-label="Vincular a una inversión"
+            />
+          </label>
+
+          @if (isInvestmentLinkEnabled()) {
+            <div class="space-y-3 border-t border-[#0F766E]/15 p-4">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="form-control">
+                  <label class="label" for="investmentId">
+                    <span class="label-text font-semibold">Inversión</span>
+                  </label>
+                  <select
+                    id="investmentId"
+                    class="select w-full border-[#E5E7EB] focus:border-[#0F766E] focus:outline-[#0F766E]"
+                    formControlName="investmentId"
+                    (change)="onInvestmentChange()"
+                  >
+                    <option [ngValue]="null">Selecciona una inversión</option>
+                    @for (investment of availableInvestments(); track investment.id) {
+                      <option [value]="investment.id">{{ investment.name }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="form-control">
+                  <label class="label" for="investmentEntryType">
+                    <span class="label-text font-semibold">{{ transactionForm.controls.transactionType.value === 'income' ? 'Tipo de ingreso' : 'Tipo de gasto' }}</span>
+                  </label>
+                  <select
+                    id="investmentEntryType"
+                    class="select w-full border-[#E5E7EB] focus:border-[#0F766E] focus:outline-[#0F766E]"
+                    formControlName="investmentEntryType"
+                  >
+                    <option [ngValue]="null">Selecciona un tipo</option>
+                    @if (transactionForm.controls.transactionType.value === 'income') {
+                      <option value="return">Retorno de la inversión</option>
+                    } @else {
+                      @if (canSelectLoanPayment()) {
+                        <option value="loan_payment">Cuota del préstamo</option>
+                      }
+                      <option value="cost">Costo de la inversión</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              @if (isLoadingInvestments()) {
+                <p class="text-sm text-base-content/60">Cargando inversiones...</p>
+              } @else if (investmentLoadErrorMessage()) {
+                <p class="text-sm text-[#DC5A5A]" role="alert">{{ investmentLoadErrorMessage() }}</p>
+              } @else if (availableInvestments().length === 0) {
+                <p class="text-sm text-base-content/60">No tienes inversiones disponibles para vincular.</p>
+              } @else {
+                <p class="text-sm text-base-content/60">Este movimiento aparecerá en la inversión seleccionada.</p>
+              }
+            </div>
+          }
+        </section>
+
         <div class="grid gap-5 sm:grid-cols-2">
           <div class="form-control">
             <label class="label" for="category">
@@ -316,7 +389,56 @@
           </div>
         </div>
 
-        @if (!isEditing() && !transactionForm.controls.isRecurring.value) {
+        @if (transactionForm.controls.transactionType.value === 'expense') {
+          @if (!isEditingRecurrence()) {
+            <section class="overflow-hidden rounded-xl border border-[#CCD0E8]" aria-label="Financiar gasto desde ahorros">
+              <label class="flex cursor-pointer items-center justify-between gap-3 bg-[#E6E8F4]/60 px-4 py-3 text-sm font-semibold text-[#424E9E]">
+                Usar dinero de una meta de ahorro
+                <input type="checkbox" class="toggle toggle-sm border-[#424E9E] checked:bg-[#424E9E]"
+                  [checked]="isSavingsFundingEnabled()" (change)="onSavingsFundingToggle($any($event.target).checked)"
+                  aria-label="Usar dinero de una meta de ahorro" />
+              </label>
+              @if (isSavingsFundingEnabled()) {
+                <div class="space-y-3 border-t border-[#CCD0E8] p-4">
+                  <p class="text-xs text-base-content/65">El gasto se registra completo y el monto elegido se retira de la meta. No puedes usar una fecha futura ni repetir este gasto con ahorros.</p>
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="form-control">
+                      <label class="label" for="savingsGoalId"><span class="label-text font-semibold">Meta de ahorro</span></label>
+                      <select id="savingsGoalId" class="select w-full border-[#CCD0E8] focus:border-[#424E9E]" formControlName="savingsGoalId">
+                        <option [ngValue]="null">Selecciona una meta</option>
+                        @for (item of availableSavingsGoals(); track item.goal.id) {
+                          <option [value]="item.goal.id">{{ item.goal.name }} · {{ item.goal.scope === 'shared' ? 'Compartida' : 'Personal' }}</option>
+                        }
+                      </select>
+                    </div>
+                    <div class="form-control">
+                      <label class="label" for="savingsAmount"><span class="label-text font-semibold">Monto desde ahorros</span></label>
+                      <app-currency-amount-input inputId="savingsAmount" currencyCode="COP" locale="es-CO" formControlName="savingsAmount" />
+                    </div>
+                  </div>
+                  @if (transactionForm.controls.savingsGoalId.value) {
+                    <p class="text-xs text-[#424E9E]">Disponible en la meta: ${{ selectedSavingsGoalAvailableAmount().toLocaleString('es-CO') }}</p>
+                  }
+                  @if (isLoadingSavingsGoals()) {
+                    <p class="text-xs text-base-content/60">Cargando metas de ahorro...</p>
+                  } @else if (savingsGoalsErrorMessage()) {
+                    <p class="text-xs text-error" role="alert">{{ savingsGoalsErrorMessage() }}</p>
+                    <button type="button" class="text-xs font-semibold text-[#424E9E] underline" (click)="loadSavingsGoals()">Reintentar</button>
+                  } @else if (availableSavingsGoals().length === 0) {
+                    <p class="text-xs text-base-content/60">No hay metas con saldo disponible para retirar.</p>
+                  }
+                </div>
+              }
+            </section>
+          }
+          @if (isLoadingExistingFunding()) {
+            <p class="text-xs text-base-content/60">Verificando la financiación de este gasto...</p>
+          } @else if (existingFundingErrorMessage()) {
+            <p class="text-xs text-error" role="alert">{{ existingFundingErrorMessage() }}</p>
+          }
+        }
+
+        @if (!isEditing() && !transactionForm.controls.isRecurring.value && !isSavingsFundingEnabled() && !isInvestmentLinkEnabled()) {
           <div class="rounded-xl border border-[#4F46E5]/20 bg-[#EEF2FF] px-4 py-3" role="note">
             <p class="text-sm font-semibold text-[#4F46E5]">Registro rápido</p>
             <p class="mt-1 text-sm text-[#64748B]">
@@ -380,6 +502,7 @@
               </span>
             </label>
           </div>
+
         }
 
         <div class="form-control">
@@ -409,7 +532,7 @@
           <button
             class="btn w-full border-[#7c3b70] bg-[#7c3b70] text-white hover:border-[#682f5e] hover:bg-[#682f5e] sm:w-auto"
             type="submit"
-            [disabled]="isSaving() || isLoadingCategories()"
+            [disabled]="isSaving() || isLoadingCategories() || isLoadingExistingFunding() || (isSavingsFundingEnabled() && isLoadingSavingsGoals())"
           >
             @if (isSaving()) {
               <span class="loading loading-spinner loading-sm"></span>
