@@ -264,4 +264,21 @@ export class FinancialSavingsWithdrawalService {
     const rows = (data ?? []) as SavingsWithdrawalRow[];
     return rows.map((row) => this.mapSavingsWithdrawalRowToModel(row));
   }
+
+  public async getSavingsWithdrawalsByInvestment(investmentId: string): Promise<SavingsWithdrawal[]> {
+    this.authService.requireAuthenticatedUserId();
+    const id = investmentId?.trim();
+    if (!id) throw new Error('An investment identifier is required.');
+
+    const { data, error } = await this.supabase
+      .from('savings_withdrawals')
+      .select('*')
+      .eq('investment_id', id)
+      .order('effective_date', { ascending: false })
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+
+    return ((data ?? []) as SavingsWithdrawalRow[])
+      .map((row) => this.mapSavingsWithdrawalRowToModel(row));
+  }
 }

@@ -28,6 +28,16 @@ import {
   RecurringTransactionInput,
 } from '../../models/recurrence/recurring-transaction.input';
 import { RecurrenceSchedule } from '../../models/recurrence/recurrence-schedule.model';
+import { InvestmentEntryType } from '../../models/investments/investment-transaction-link.model';
+import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
+import { FinancialInvestmentsService } from '../../services/financial-investments.service';
+import { FinancialInvestment } from '../../models/investments/financial-investment.model';
+import { FinancialSavingsService } from '../../services/financial-savings.service';
+import { FinancialSavingsWithdrawalService } from '../../services/financial-savings-withdrawal.service';
+import type { SavingsGoal } from '../../models/savings/savings-goals.model';
+import type { SavingsGoalProgress } from '../../models/savings/savings-goals-progress.model';
+import type { SavingsWithdrawal } from '../../models/savings/savings-withdrawal.model';
+import type { SavingsFundedExpenseUpdateInput } from '../../models/transactions/savings-funded-expense.input';
 
 @Component({
   selector: 'app-financial-transaction-form',
@@ -39,6 +49,10 @@ export class FinancialTransactionFormComponent implements OnInit {
   private readonly financialCategoryService = inject(FinancialCategoryService);
   private readonly financialRecurrenceService = inject(FinancialRecurrenceService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly coupleSpaceService = inject(CoupleSpaceService);
+  private readonly financialInvestmentsService = inject(FinancialInvestmentsService);
+  private readonly savingsService = inject(FinancialSavingsService);
+  private readonly savingsWithdrawalService = inject(FinancialSavingsWithdrawalService);
 
   public readonly categories = signal<FinancialCategory[]>([]);
   public readonly subcategories = signal<FinancialSubcategory[]>([]);
@@ -59,6 +73,42 @@ export class FinancialTransactionFormComponent implements OnInit {
   public readonly isEditingRecurrence = computed(() => this.recurrenceScheduleToEdit() !== null);
   readonly transactionSaved = output<FinancialTransaction>();
   readonly recurrenceSaved = output<void>();
+  readonly financialInvestments = signal<FinancialInvestment[]>([]);
+  readonly isLoadingInvestments = signal(false);
+  readonly investmentLoadErrorMessage = signal<string | null>(null);
+  readonly savingsGoals = signal<SavingsGoal[]>([]);
+  readonly savingsProgress = signal<SavingsGoalProgress[]>([]);
+  readonly isLoadingSavingsGoals = signal(false);
+  readonly savingsGoalsErrorMessage = signal<string | null>(null);
+  readonly isSavingsFundingEnabled = signal(false);
+  readonly existingSavingsFunding = signal<SavingsWithdrawal | null>(null);
+  readonly isLoadingExistingFunding = signal(false);
+  readonly existingFundingErrorMessage = signal<string | null>(null);
+  readonly isInvestmentLinkEnabled = signal(false);
+  readonly currentUserId = signal<string | null>(null);
+  readonly availableInvestments = computed(() => {
+    const userId = this.currentUserId();
+    const schedule = this.recurrenceScheduleToEdit();
+    const selectedId = schedule
+      ? schedule.template.investmentId
+      : this.transactionToEdit()?.investmentId;
+    return this.financialInvestments().filter(
+      (investment) =>
+        (investment.scope === 'shared' || investment.createdBy === userId) &&
+        (investment.status === 'active' || investment.id === selectedId),
+    );
+  });
+  readonly availableSavingsGoals = computed(() => {
+    const progressById = new Map(this.savingsProgress().map((item) => [item.goalId, item]));
+    const existingGoalId = this.existingSavingsFunding()?.goalId;
+    return this.savingsGoals()
+      .filter((goal) =>
+        (goal.scope === 'shared' || goal.createdBy === this.currentUserId()) &&
+        (goal.status !== 'archived' || goal.id === existingGoalId) &&
+        (Number(progressById.get(goal.id)?.savedToDate ?? 0) > 0 || goal.id === existingGoalId),
+      )
+      .map((goal) => ({ goal, availableAmount: Number(progressById.get(goal.id)?.savedToDate ?? 0) }));
+  });
 
   public readonly weekDayOptions = [
     { value: 1, label: 'L', name: 'Lunes' },
@@ -110,6 +160,10 @@ export class FinancialTransactionFormComponent implements OnInit {
     weekDays: new FormControl<number[]>([], {
       nonNullable: true,
     }),
+    investmentId: new FormControl<string | null>(null),
+    investmentEntryType: new FormControl<InvestmentEntryType | null>(null),
+    savingsGoalId: new FormControl<string | null>(null),
+    savingsAmount: new FormControl<number | null>(null),
   });
 
   constructor() {
@@ -142,6 +196,10 @@ export class FinancialTransactionFormComponent implements OnInit {
     this.transactionForm.controls.transactionType.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((transactionType) => {
+        this.transactionForm.controls.investmentEntryType.reset();
+        if (transactionType !== 'expense') {
+          this.onSavingsFundingToggle(false);
+        }
         this.transactionForm.controls.categoryId.reset();
         this.categories.set([]);
         this.transactionForm.controls.expenseScope.reset();
@@ -163,6 +221,8 @@ export class FinancialTransactionFormComponent implements OnInit {
 
     const transactionToEdit = this.transactionToEdit();
 
+    void this.loadInvestments();
+    void this.loadSavingsGoals();
     if (transactionToEdit) {
       void this.populateFormForEditing();
       return;
@@ -192,7 +252,7 @@ export class FinancialTransactionFormComponent implements OnInit {
   }
 
   public async onSave(): Promise<void> {
-    if (this.isSaving()) {
+    if (this.isSaving() || this.isLoadingExistingFunding()) {
       return;
     }
 
@@ -218,6 +278,10 @@ export class FinancialTransactionFormComponent implements OnInit {
       intervalCount,
       endDate,
       weekDays,
+      investmentId,
+      investmentEntryType,
+      savingsGoalId,
+      savingsAmount,
     } = this.transactionForm.getRawValue();
 
     if (amount === null) {
@@ -227,6 +291,55 @@ export class FinancialTransactionFormComponent implements OnInit {
     const transactionToEdit = this.transactionToEdit();
     const createRecurrence = !transactionToEdit && isRecurring;
     const editRecurrence = this.isEditingRecurrence();
+    const linksInvestment = this.isInvestmentLinkEnabled();
+    const selectedInvestmentId = linksInvestment ? investmentId : null;
+    const selectedInvestmentEntryType = linksInvestment ? investmentEntryType : null;
+    const usesSavings = transactionType === 'expense' && this.isSavingsFundingEnabled();
+
+    if (this.existingFundingErrorMessage()) {
+      this.saveErrorMessage.set('No se pudo verificar el ahorro de este gasto. Recarga la edición antes de guardar.');
+      return;
+    }
+    if (this.existingSavingsFunding() && transactionType !== 'expense') {
+      this.saveErrorMessage.set('Quita primero la financiación desde ahorros antes de cambiar el tipo de movimiento.');
+      return;
+    }
+    if (usesSavings) {
+      if (isRecurring) {
+        this.saveErrorMessage.set('Los gastos financiados desde ahorros se registran como movimientos individuales.');
+        return;
+      }
+      if (effectiveDate > this.getCurrentLocalDate()) {
+        this.saveErrorMessage.set('Un retiro de ahorro no puede tener una fecha futura.');
+        return;
+      }
+      const selectedGoal = this.availableSavingsGoals().find((item) => item.goal.id === savingsGoalId);
+      const existing = this.existingSavingsFunding();
+      const availableAmount = (selectedGoal?.availableAmount ?? 0)
+        + (existing?.goalId === savingsGoalId ? Number(existing.amount) : 0);
+      if (this.isLoadingSavingsGoals() || this.savingsGoalsErrorMessage() ||
+          !selectedGoal || selectedGoal.goal.status === 'archived' ||
+          savingsAmount === null || !Number.isFinite(savingsAmount) ||
+          savingsAmount <= 0 || savingsAmount > amount || savingsAmount > availableAmount) {
+        this.saveErrorMessage.set('Selecciona una meta con saldo suficiente y un monto mayor a cero que no supere el gasto.');
+        this.transactionForm.controls.savingsGoalId.markAsTouched();
+        this.transactionForm.controls.savingsAmount.markAsTouched();
+        return;
+      }
+    }
+
+    if (linksInvestment) {
+      const validEntryType = transactionType === 'income'
+        ? selectedInvestmentEntryType === 'return'
+        : selectedInvestmentEntryType === 'loan_payment' || selectedInvestmentEntryType === 'cost';
+
+      if (!selectedInvestmentId || !validEntryType) {
+        this.saveErrorMessage.set('Selecciona una inversión y el tipo de movimiento correspondiente.');
+        this.transactionForm.controls.investmentId.markAsTouched();
+        this.transactionForm.controls.investmentEntryType.markAsTouched();
+        return;
+      }
+    }
 
     if (createRecurrence || editRecurrence) {
       const maxIntervalByFrequency: Record<RecurrenceFrequencyUnit, number> = {
@@ -270,11 +383,26 @@ export class FinancialTransactionFormComponent implements OnInit {
       concept: concept.trim() || null,
       expenseScope: transactionType === 'expense' ? expenseScope : null,
       isSmallExpense: transactionType === 'expense' ? isSmallExpense : false,
+      investmentId: selectedInvestmentId,
+      investmentEntryType: selectedInvestmentEntryType,
     };
 
     const input: FinancialTransactionInput = {
       ...sharedInput,
       effectiveDate,
+    };
+    const savingsInput: SavingsFundedExpenseUpdateInput = {
+      categoryId,
+      subcategoryId,
+      amount,
+      effectiveDate,
+      concept: concept.trim() || null,
+      expenseScope,
+      isSmallExpense,
+      investmentId: selectedInvestmentId,
+      investmentEntryType: selectedInvestmentEntryType === 'return' ? null : selectedInvestmentEntryType,
+      savingsGoalId: usesSavings ? savingsGoalId : null,
+      savingsAmount: usesSavings ? savingsAmount! : 0,
     };
 
     this.isSaving.set(true);
@@ -299,14 +427,14 @@ export class FinancialTransactionFormComponent implements OnInit {
 
         await this.financialRecurrenceService.updateRecurringTransaction(
           occurrenceId,
-          recurringInput,
+          { ...recurringInput, clearInvestment: !selectedInvestmentId },
         );
         this.recurrenceSaved.emit();
       } else if (transactionToEdit) {
-        const savedTransaction = await this.financialService.updateTransaction(
-          transactionToEdit.id,
-          input,
-        );
+        const savedTransaction = transactionType === 'expense' &&
+          (usesSavings || this.existingSavingsFunding())
+          ? await this.financialService.updateSavingsFundedExpense(transactionToEdit.id, savingsInput)
+          : await this.financialService.updateTransaction(transactionToEdit.id, input);
         this.transactionSaved.emit(savedTransaction);
       } else if (createRecurrence) {
         const recurringInput: RecurringTransactionInput = {
@@ -323,7 +451,13 @@ export class FinancialTransactionFormComponent implements OnInit {
         this.showSuccessMessage('La recurrencia se creó correctamente.');
         this.resetFieldsForNextTransaction();
       } else {
-        const savedTransaction = await this.financialService.createTransaction(input);
+        const savedTransaction = usesSavings
+          ? await this.financialService.createSavingsFundedExpense({
+              ...savingsInput,
+              savingsGoalId: savingsGoalId!,
+              savingsAmount: savingsAmount!,
+            })
+          : await this.financialService.createTransaction(input);
         this.showSuccessMessage('El movimiento se registró correctamente.');
         this.resetFieldsForNextTransaction();
         this.transactionSaved.emit(savedTransaction);
@@ -339,7 +473,62 @@ export class FinancialTransactionFormComponent implements OnInit {
     }
   }
 
+  public onInvestmentLinkToggle(enabled: boolean): void {
+    this.isInvestmentLinkEnabled.set(enabled);
+    if (!enabled) {
+      this.transactionForm.controls.investmentId.reset();
+      this.transactionForm.controls.investmentEntryType.reset();
+    }
+  }
+
+  public onSavingsFundingToggle(enabled: boolean): void {
+    this.isSavingsFundingEnabled.set(enabled);
+    if (!enabled) {
+      this.transactionForm.controls.savingsGoalId.reset();
+      this.transactionForm.controls.savingsAmount.reset();
+    }
+  }
+
+  public selectedSavingsGoalAvailableAmount(): number {
+    const goalId = this.transactionForm.controls.savingsGoalId.value;
+    const available = this.availableSavingsGoals().find((item) => item.goal.id === goalId)?.availableAmount ?? 0;
+    const existing = this.existingSavingsFunding();
+    return available + (existing?.goalId === goalId ? Number(existing.amount) : 0);
+  }
+
+  public onInvestmentChange(): void {
+    this.transactionForm.controls.investmentEntryType.reset();
+  }
+
+  public selectedInvestment(): FinancialInvestment | undefined {
+    const id = this.transactionForm.controls.investmentId.value;
+    return this.financialInvestments().find((investment) => investment.id === id);
+  }
+
+  public canSelectLoanPayment(): boolean {
+    const id = this.transactionForm.controls.investmentId.value;
+    if (!id) {
+      return false;
+    }
+
+    if (this.selectedInvestment()?.financingStatus === 'open') {
+      return true;
+    }
+
+    const schedule = this.recurrenceScheduleToEdit();
+    if (schedule) {
+      return schedule.template.investmentId === id
+        && schedule.template.investmentEntryType === 'loan_payment';
+    }
+
+    const transaction = this.transactionToEdit();
+    return transaction?.investmentId === id
+      && transaction.investmentEntryType === 'loan_payment';
+  }
+
   private resetFieldsForNextTransaction(): void {
+    this.onInvestmentLinkToggle(false);
+    this.onSavingsFundingToggle(false);
     this.transactionForm.controls.isRecurring.reset();
     this.transactionForm.controls.categoryId.reset();
     this.transactionForm.controls.amount.reset();
@@ -403,11 +592,18 @@ export class FinancialTransactionFormComponent implements OnInit {
         concept: transaction.concept ?? '',
         expenseScope: transaction.expenseScope ?? 'personal',
         isSmallExpense: transaction.isSmallExpense,
+        investmentId: schedule
+          ? schedule.template.investmentId
+          : transaction.investmentId ?? null,
+        investmentEntryType: schedule
+          ? schedule.template.investmentEntryType
+          : transaction.investmentEntryType ?? null,
       },
       {
         emitEvent: false,
       },
     );
+    this.isInvestmentLinkEnabled.set(!!this.transactionForm.controls.investmentId.value);
 
     if (schedule) {
       this.transactionForm.patchValue(
@@ -427,7 +623,52 @@ export class FinancialTransactionFormComponent implements OnInit {
     await Promise.all([
       this.loadCategories(transaction.transactionType),
       this.loadSubcategories(transaction.categoryId),
+      ...(transaction.transactionType === 'expense' ? [this.loadExistingSavingsFunding(transaction.id)] : []),
     ]);
+  }
+
+  private async loadExistingSavingsFunding(transactionId: string): Promise<void> {
+    this.isLoadingExistingFunding.set(true);
+    this.existingFundingErrorMessage.set(null);
+    try {
+      const withdrawals = await this.savingsWithdrawalService.getSavingsWithdrawalsByTransaction(transactionId);
+      if (withdrawals.length > 1) {
+        throw new Error('This expense has multiple savings sources.');
+      }
+      const withdrawal = withdrawals[0] ?? null;
+      this.existingSavingsFunding.set(withdrawal);
+      if (withdrawal) {
+        this.transactionForm.patchValue({
+          savingsGoalId: withdrawal.goalId,
+          savingsAmount: Number(withdrawal.amount),
+        }, { emitEvent: false });
+        this.isSavingsFundingEnabled.set(true);
+      }
+    } catch {
+      this.existingFundingErrorMessage.set('No fue posible cargar el ahorro de este gasto.');
+    } finally {
+      this.isLoadingExistingFunding.set(false);
+    }
+  }
+
+  public async loadSavingsGoals(): Promise<void> {
+    this.isLoadingSavingsGoals.set(true);
+    this.savingsGoalsErrorMessage.set(null);
+    try {
+      const overview = await this.coupleSpaceService.getCurrentCoupleSpace();
+      if (!overview) throw new Error('No hay un espacio de pareja activo.');
+      this.currentUserId.set(overview.membership.userId);
+      const [goals, progress] = await Promise.all([
+        this.savingsService.getSavingsGoals(overview.coupleSpace.id),
+        this.savingsService.getSavingsGoalProgress(overview.coupleSpace.id),
+      ]);
+      this.savingsGoals.set(goals);
+      this.savingsProgress.set(progress);
+    } catch {
+      this.savingsGoalsErrorMessage.set('No fue posible cargar las metas de ahorro.');
+    } finally {
+      this.isLoadingSavingsGoals.set(false);
+    }
   }
 
   public toggleWeekDay(day: number): void {
@@ -536,5 +777,30 @@ export class FinancialTransactionFormComponent implements OnInit {
     });
 
     return `${description} Finaliza el ${fullDateFormatter.format(finalDate)}.`;
+  }
+
+  private async loadInvestments(): Promise<void> {
+    this.isLoadingInvestments.set(true);
+    this.investmentLoadErrorMessage.set(null);
+
+    try {
+      const overview = await this.coupleSpaceService.getCurrentCoupleSpace();
+      if (!overview) {
+        throw new Error('No hay un espacio de pareja activo.');
+      }
+
+      this.currentUserId.set(overview.membership.userId);
+
+      const investments = await this.financialInvestmentsService.getInvestments(
+        overview.coupleSpace.id,
+      );
+      this.financialInvestments.set(investments);
+    } catch {
+      this.investmentLoadErrorMessage.set(
+        'No fue posible cargar las inversiones.',
+      );
+    } finally {
+      this.isLoadingInvestments.set(false);
+    }
   }
 }
