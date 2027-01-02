@@ -437,4 +437,37 @@ describe('FinancialService', () => {
       investmentEntryType: 'return',
     })]);
   });
+
+  it('uses the atomic RPC to create a savings-funded investment expense and remove its funding on edit', async () => {
+    const transactionRow = {
+      id: 'transaction-1', couple_space_id: 'space-1', created_by: 'user-1',
+      transaction_type: 'expense', category_id: 'category-1', subcategory_id: null,
+      amount: '50000', currency_code: 'COP', effective_date: '2026-12-20',
+      concept: null, expense_scope: 'personal', is_small_expense: false,
+      investment_id: 'investment-1', investment_entry_type: 'cost',
+      created_at: '2026-12-20T00:00:00Z', updated_at: '2026-12-20T00:00:00Z',
+    };
+    const single = vi.fn().mockResolvedValue({ data: transactionRow, error: null });
+    rpc.mockReturnValue({ select: vi.fn().mockReturnValue({ single }) });
+    const details = {
+      categoryId: 'category-1', subcategoryId: null, amount: 50000,
+      effectiveDate: '2026-12-20', concept: null, expenseScope: 'personal' as const,
+      isSmallExpense: false, investmentId: 'investment-1', investmentEntryType: 'cost' as const,
+    };
+
+    await service.createSavingsFundedExpense({
+      ...details, savingsGoalId: 'goal-1', savingsAmount: 30000,
+    });
+    await service.updateSavingsFundedExpense(' transaction-1 ', {
+      ...details, savingsGoalId: null, savingsAmount: 0,
+    });
+
+    expect(rpc).toHaveBeenNthCalledWith(1, 'create_savings_funded_expense', expect.objectContaining({
+      p_goal_id: 'goal-1', p_savings_amount: 30000, p_amount: 50000,
+      p_investment_id: 'investment-1', p_investment_entry_type: 'cost',
+    }));
+    expect(rpc).toHaveBeenNthCalledWith(2, 'update_savings_funded_expense', expect.objectContaining({
+      p_transaction_id: 'transaction-1', p_savings_goal_id: null, p_savings_amount: 0,
+    }));
+  });
 });

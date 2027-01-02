@@ -203,6 +203,25 @@ describe('FinancialActivityPage', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Periódico');
   });
 
+  it('labels an investment payment funded partly from savings', async () => {
+    getFinancialActivity.mockResolvedValue({
+      items: [{
+        ...activityItems[0],
+        investmentId: 'investment-1',
+        investmentEntryType: 'loan_payment',
+        savingsFundedAmount: '12000',
+      }],
+      totalCount: 1,
+    });
+
+    await initializeComponent();
+
+    const content = (fixture.nativeElement as HTMLElement).textContent;
+    expect(content).toContain('Inversión ·');
+    expect(content).toContain('Cuota del préstamo');
+    expect(content).toContain('Desde ahorros · $12.000');
+  });
+
   it('should reload only the authenticated user activity when selecting the personal view', async () => {
     await initializeComponent();
     getFinancialActivity.mockClear();

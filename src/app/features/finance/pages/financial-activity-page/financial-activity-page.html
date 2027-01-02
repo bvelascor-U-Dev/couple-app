@@ -351,6 +351,21 @@
                         Gasto hormiga
                       </span>
                     }
+                    @if (item.investmentId) {
+                      <span class="badge badge-sm border-[#0F766E]/25 bg-[#E7F5F3] font-medium text-[#0F766E]">
+                        Inversión ·
+                        @switch (item.investmentEntryType) {
+                          @case ('return') { Retorno }
+                          @case ('loan_payment') { Cuota del préstamo }
+                          @case ('cost') { Costo }
+                        }
+                      </span>
+                    }
+                    @if (+(item.savingsFundedAmount ?? 0) > 0) {
+                      <span class="badge badge-sm border-[#CCD0E8] bg-[#E6E8F4] font-medium text-[#424E9E]">
+                        Desde ahorros · ${{ item.savingsFundedAmount | currency: 'COP' : '' : '1.0-0' : 'es-CO' }}
+                      </span>
+                    }
                     @if (item.recurrenceOccurrenceId !== null) {
                       <span class="badge badge-sm border-base-content/15 bg-base-200 text-base-content/70">
                         Periódico
