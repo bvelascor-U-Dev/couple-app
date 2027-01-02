@@ -4,6 +4,10 @@ import { FinancialTransaction } from '../../models/transactions/financial-transa
 import { FinancialService } from '../../services/financial.service';
 import { FinancialCategoryService } from '../../services/financial-category.service';
 import { FinancialRecurrenceService } from '../../services/financial-recurrence.service';
+import { CoupleSpaceService } from '../../../couple-space/services/couple-space.service';
+import { FinancialInvestmentsService } from '../../services/financial-investments.service';
+import { FinancialSavingsService } from '../../services/financial-savings.service';
+import { FinancialSavingsWithdrawalService } from '../../services/financial-savings-withdrawal.service';
 import { FinancialTransactionFormComponent } from './financial-transaction-form.component';
 
 describe('FinancialTransactionFormComponent', () => {
@@ -13,10 +17,18 @@ describe('FinancialTransactionFormComponent', () => {
   const createRecurringTransaction = vi.fn();
   const updateTransaction = vi.fn();
   const updateRecurringTransaction = vi.fn();
+  const getInvestments = vi.fn();
+  const getSavingsGoals = vi.fn();
+  const getSavingsGoalProgress = vi.fn();
+  const getSavingsWithdrawalsByTransaction = vi.fn();
+  const createSavingsFundedExpense = vi.fn();
+  const updateSavingsFundedExpense = vi.fn();
 
   const financialServiceMock = {
     createTransaction,
     updateTransaction,
+    createSavingsFundedExpense,
+    updateSavingsFundedExpense,
   };
 
   const expenseCategories: FinancialCategory[] = [
@@ -36,10 +48,26 @@ describe('FinancialTransactionFormComponent', () => {
     vi.clearAllMocks();
     getCategories.mockResolvedValue(expenseCategories);
     getSubcategories.mockResolvedValue([]);
+    getInvestments.mockResolvedValue([]);
+    getSavingsGoals.mockResolvedValue([]);
+    getSavingsGoalProgress.mockResolvedValue([]);
+    getSavingsWithdrawalsByTransaction.mockResolvedValue([]);
 
     await TestBed.configureTestingModule({
       imports: [FinancialTransactionFormComponent],
       providers: [
+        {
+          provide: CoupleSpaceService,
+          useValue: {
+            getCurrentCoupleSpace: vi.fn().mockResolvedValue({
+              coupleSpace: { id: 'couple-space-1' },
+              membership: { userId: 'user-1' },
+            }),
+          },
+        },
+        { provide: FinancialInvestmentsService, useValue: { getInvestments } },
+        { provide: FinancialSavingsService, useValue: { getSavingsGoals, getSavingsGoalProgress } },
+        { provide: FinancialSavingsWithdrawalService, useValue: { getSavingsWithdrawalsByTransaction } },
         {
           provide: FinancialCategoryService,
           useValue: { getCategories, getSubcategories },
@@ -113,6 +141,8 @@ describe('FinancialTransactionFormComponent', () => {
         concept: 'Mercado semanal',
         expenseScope: 'shared',
         isSmallExpense: true,
+        investmentId: null,
+        investmentEntryType: null,
       });
       expect(component.successMessage()).toBe('El movimiento se registró correctamente.');
       expect(component.transactionForm.controls.transactionType.value).toBe('expense');
@@ -159,7 +189,89 @@ describe('FinancialTransactionFormComponent', () => {
       concept: null,
       expenseScope: null,
       isSmallExpense: false,
+      investmentId: null,
+      investmentEntryType: null,
     });
+  });
+
+  it('requires both investment selections and sends a linked return', async () => {
+    await initializeComponent();
+    createTransaction.mockResolvedValue({ id: 'transaction-1' });
+    component.transactionForm.patchValue({
+      transactionType: 'income',
+      categoryId: 'income-category-1',
+      amount: 250000,
+    });
+    component.onInvestmentLinkToggle(true);
+
+    await component.onSave();
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(component.saveErrorMessage()).toContain('Selecciona una inversión');
+
+    component.transactionForm.patchValue({
+      investmentId: 'investment-1',
+      investmentEntryType: 'return',
+    });
+    await component.onSave();
+
+    expect(createTransaction).toHaveBeenCalledWith(expect.objectContaining({
+      investmentId: 'investment-1',
+      investmentEntryType: 'return',
+    }));
+    expect(component.isInvestmentLinkEnabled()).toBe(false);
+    expect(component.transactionForm.controls.investmentId.value).toBeNull();
+  });
+
+  it('creates a savings-funded expense through the atomic expense operation', async () => {
+    getSavingsGoals.mockResolvedValue([{
+      id: 'goal-1', name: 'Viaje', scope: 'personal', createdBy: 'user-1', status: 'active',
+    }]);
+    getSavingsGoalProgress.mockResolvedValue([{ goalId: 'goal-1', savedToDate: '100000' }]);
+    createSavingsFundedExpense.mockResolvedValue({ id: 'transaction-1' });
+    await initializeComponent();
+    await vi.waitFor(() => expect(component.savingsGoals()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'goal-1' }),
+    ])));
+    expect(component.availableSavingsGoals()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ goal: expect.objectContaining({ id: 'goal-1' }) }),
+    ]));
+    component.transactionForm.patchValue({ categoryId: 'expense-category-1', amount: 50000 });
+    component.onSavingsFundingToggle(true);
+    component.transactionForm.patchValue({ savingsGoalId: 'goal-1', savingsAmount: 30000 });
+
+    await component.onSave();
+
+    expect(component.saveErrorMessage()).toBeNull();
+    expect(createSavingsFundedExpense).toHaveBeenCalledWith(expect.objectContaining({
+      savingsGoalId: 'goal-1', savingsAmount: 30000, amount: 50000,
+    }));
+    expect(createTransaction).not.toHaveBeenCalled();
+    expect(component.isSavingsFundingEnabled()).toBe(false);
+  });
+
+  it('removes an existing savings allocation when editing its expense', async () => {
+    getSavingsWithdrawalsByTransaction.mockResolvedValue([{
+      id: 'withdrawal-1', goalId: 'goal-1', amount: '10000',
+    }]);
+    fixture.componentRef.setInput('transactionToEdit', {
+      id: 'transaction-1', coupleSpaceId: 'couple-space-1', createdBy: 'user-1',
+      transactionType: 'expense', categoryId: 'expense-category-1', subcategoryId: null,
+      amount: '25000', currencyCode: 'COP', effectiveDate: '2026-11-01',
+      concept: null, expenseScope: 'personal', isSmallExpense: false,
+      createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z',
+    });
+    updateSavingsFundedExpense.mockResolvedValue({ id: 'transaction-1' });
+    await initializeComponent();
+    expect(component.isSavingsFundingEnabled()).toBe(true);
+    expect(component.transactionForm.controls.savingsAmount.value).toBe(10000);
+    component.onSavingsFundingToggle(false);
+
+    await component.onSave();
+
+    expect(updateSavingsFundedExpense).toHaveBeenCalledWith('transaction-1', expect.objectContaining({
+      savingsGoalId: null, savingsAmount: 0,
+    }));
+    expect(updateTransaction).not.toHaveBeenCalled();
   });
 
   it('should create a monthly recurrence without emitting a transaction', async () => {
@@ -193,6 +305,8 @@ describe('FinancialTransactionFormComponent', () => {
         concept: 'Arriendo',
         expenseScope: 'shared',
         isSmallExpense: false,
+        investmentId: null,
+        investmentEntryType: null,
         frequencyUnit: 'monthly',
         intervalCount: 2,
         startDate: '2027-01-31',
@@ -458,7 +572,11 @@ describe('FinancialTransactionFormComponent', () => {
       startDate: '2028-01-15',
       endDate: null,
       isActive: true,
-      template: { amount: '1000.0000' },
+      template: {
+        amount: '1000.0000',
+        investmentId: 'investment-1',
+        investmentEntryType: 'cost',
+      },
     });
     updateRecurringTransaction.mockResolvedValue('new-schedule');
     const saved = vi.fn();
@@ -468,6 +586,8 @@ describe('FinancialTransactionFormComponent', () => {
     expect(component.transactionForm.controls.amount.value).toBe(1000);
     expect(component.transactionForm.controls.intervalCount.value).toBe(2);
     expect(component.transactionForm.controls.isRecurring.disabled).toBe(true);
+    expect(component.isInvestmentLinkEnabled()).toBe(true);
+    component.onInvestmentLinkToggle(false);
     await component.onSave();
     expect(updateRecurringTransaction).toHaveBeenCalledWith(
       'occurrence-1',
@@ -477,6 +597,9 @@ describe('FinancialTransactionFormComponent', () => {
         intervalCount: 2,
         startDate: '2028-03-15',
         dayOfMonth: 15,
+        investmentId: null,
+        investmentEntryType: null,
+        clearInvestment: true,
       }),
     );
     expect(updateTransaction).not.toHaveBeenCalled();
@@ -524,6 +647,10 @@ describe('FinancialTransactionFormComponent', () => {
       intervalCount: 1,
       endDate: null,
       weekDays: [],
+      investmentId: null,
+      investmentEntryType: null,
+      savingsGoalId: null,
+      savingsAmount: null,
     });
 
     component.transactionForm.controls.amount.setValue(30000);
@@ -538,6 +665,8 @@ describe('FinancialTransactionFormComponent', () => {
       concept: 'Mercado semanal',
       expenseScope: 'shared',
       isSmallExpense: true,
+      investmentId: null,
+      investmentEntryType: null,
     });
     expect(createTransaction).not.toHaveBeenCalled();
     expect(component.successMessage()).toBeNull();
